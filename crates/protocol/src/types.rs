@@ -9,6 +9,8 @@ pub struct Batch {
     pub v: u8,
     pub epoch: String,
     pub agent_version: String,
+    /// Seconds between ticks, so the control plane knows when silence is unusual.
+    pub interval_seconds: u64,
     pub capabilities: Capabilities,
     pub ticks: Vec<Tick>,
 }
@@ -99,6 +101,9 @@ pub struct ContainerStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub health: Option<String>,
     pub restart_count: u64,
+    /// Expected to run all the time, unlike a one-off job.
+    #[serde(default)]
+    pub long_running: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_code: Option<i64>,
     pub oom_killed: bool,

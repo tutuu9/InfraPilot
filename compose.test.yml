@@ -1,0 +1,25 @@
+# Throw-away databases for integration tests. Reachable from this machine only.
+name: infrapilot-test
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_PASSWORD: test, POSTGRES_USER: test, POSTGRES_DB: test }
+    command:
+      [
+        "-c",
+        "fsync=off",
+        "-c",
+        "synchronous_commit=off",
+        "-c",
+        "full_page_writes=off",
+        "-c",
+        "max_connections=300",
+      ]
+    ports: ["127.0.0.1:55480:5432"]
+    tmpfs: ["/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "test"], interval: 1s, timeout: 3s, retries: 30 }
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports: ["127.0.0.1:56480:6379"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 1s, timeout: 3s, retries: 30 }

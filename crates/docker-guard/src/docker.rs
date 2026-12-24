@@ -99,6 +99,14 @@ pub struct InspectHealth {
 pub struct InspectHostConfig {
     #[serde(default)]
     pub nano_cpus: i64,
+    pub restart_policy: Option<InspectRestartPolicy>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct InspectRestartPolicy {
+    #[serde(default)]
+    pub name: String,
 }
 
 #[derive(Debug, Deserialize)]

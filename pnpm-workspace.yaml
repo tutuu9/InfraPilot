@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+  - demo
+# Optional native speed-ups; both packages work without their install scripts.
+allowBuilds:
+  "@swc/core": false
+  msgpackr-extract: false
+strictDepBuilds: false

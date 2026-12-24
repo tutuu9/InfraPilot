@@ -48,7 +48,7 @@ fn docker_reply(method: &str, path: &str) -> (u16, Vec<u8>) {
         ("GET", p) if p.ends_with("/json") && p.starts_with("/containers/") => json(json!({
             "State": { "Status": "running", "ExitCode": 0, "OOMKilled": false, "StartedAt": "2026-01-01T00:00:00Z",
                        "FinishedAt": "0001-01-01T00:00:00Z", "Health": { "Status": "healthy" } },
-            "RestartCount": 2, "HostConfig": { "NanoCpus": 500_000_000_i64, "Binds": ["/etc:/host"] },
+            "RestartCount": 2, "HostConfig": { "NanoCpus": 500_000_000_i64, "RestartPolicy": { "Name": "unless-stopped" }, "Binds": ["/etc:/host"] },
             "Config": { "Tty": false, "Env": ["DB_PASSWORD=hunter2"], "Cmd": ["--token=abc"] },
         })),
         ("GET", p) if p.contains("/stats") => json(json!({

@@ -13,6 +13,8 @@ pub struct Container {
     pub state: String,
     pub health: Option<String>,
     pub restart_count: u64,
+    /// Restart policy says it must keep running, so a clean exit is still an outage.
+    pub long_running: bool,
     pub exit_code: Option<i64>,
     pub oom_killed: bool,
     pub started_at: Option<String>,

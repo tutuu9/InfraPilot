@@ -6,12 +6,12 @@ together and why they are shaped this way. Security reasoning lives in [THREAT_M
 
 ## Goals and non-goals
 
-| Goals | Non-goals (v1) |
-|---|---|
-| Observe hosts, containers, endpoints, TLS, logs and backups | Replace a full APM or log warehouse |
-| Turn related symptoms into one incident and one notification | Automatic remediation without a human |
-| Explain incidents with evidence the operator can check | Kubernetes, HA control plane, SSO, 2FA |
-| Stay safe when the control plane, the logs or the LLM misbehave | Publishing public container images |
+| Goals                                                           | Non-goals (v1)                         |
+| --------------------------------------------------------------- | -------------------------------------- |
+| Observe hosts, containers, endpoints, TLS, logs and backups     | Replace a full APM or log warehouse    |
+| Turn related symptoms into one incident and one notification    | Automatic remediation without a human  |
+| Explain incidents with evidence the operator can check          | Kubernetes, HA control plane, SSO, 2FA |
+| Stay safe when the control plane, the logs or the LLM misbehave | Publishing public container images     |
 
 ## System overview
 
@@ -37,16 +37,16 @@ flowchart LR
   agent -- "HTTPS, outbound only, Ed25519-signed" --> caddy
 ```
 
-| Component | Language | Responsibility | Has access to |
-|---|---|---|---|
-| `crates/agent` | Rust | Collect, redact, buffer, send; run allowlisted commands | `/proc`, `/sys`, configured files, guard socket |
-| `crates/docker-guard` | Rust | The only process that touches `docker.sock` | `docker.sock`, no network |
-| `crates/protocol` | Rust | Wire types, canonical strings, signatures | nothing |
-| `apps/api` | TypeScript | HTTP API, ingest, auth, RBAC, audit | PostgreSQL, Redis |
-| `apps/api` (worker entrypoint) | TypeScript | Alerting, rollups, retention, notifications, AI loop | PostgreSQL, Redis, Telegram, LLM |
-| `apps/ai-runner` | TypeScript | Runs Claude CLI / Codex CLI with every tool disabled | LLM vendor APIs only |
-| `apps/web` | TypeScript | Dashboard | `api` over HTTP |
-| `packages/contracts` | TypeScript | Zod schemas and JSON fixtures shared by both languages | nothing |
+| Component                      | Language   | Responsibility                                          | Has access to                                   |
+| ------------------------------ | ---------- | ------------------------------------------------------- | ----------------------------------------------- |
+| `crates/agent`                 | Rust       | Collect, redact, buffer, send; run allowlisted commands | `/proc`, `/sys`, configured files, guard socket |
+| `crates/docker-guard`          | Rust       | The only process that touches `docker.sock`             | `docker.sock`, no network                       |
+| `crates/protocol`              | Rust       | Wire types, canonical strings, signatures               | nothing                                         |
+| `apps/api`                     | TypeScript | HTTP API, ingest, auth, RBAC, audit                     | PostgreSQL, Redis                               |
+| `apps/api` (worker entrypoint) | TypeScript | Alerting, rollups, retention, notifications, AI loop    | PostgreSQL, Redis, Telegram, LLM                |
+| `apps/ai-runner`               | TypeScript | Runs Claude CLI / Codex CLI with every tool disabled    | LLM vendor APIs only                            |
+| `apps/web`                     | TypeScript | Dashboard                                               | `api` over HTTP                                 |
+| `packages/contracts`           | TypeScript | Zod schemas and JSON fixtures shared by both languages  | nothing                                         |
 
 `api` and `worker` are one image with two entrypoints, so they always agree on the schema.
 
@@ -77,14 +77,14 @@ environment variables (secrets) and `GET /containers/{id}/archive` (any file in 
 docker-guard therefore is not a proxy. It speaks its own tiny API over a unix socket and builds every
 Docker request itself:
 
-| Guard endpoint | Docker call | Limits |
-|---|---|---|
-| `GET /v1/containers` | list + inspect | visible projects only, fixed set of fields, no `Env`, `Cmd` or mounts |
-| `GET /v1/containers/{name}/stats` | one stats sample | computed numbers only |
-| `GET /v1/containers/{name}/logs` | logs | `[logs]` allowlist, line and byte caps, never `follow` |
-| `GET /v1/images/unused` | image list | images no container references |
-| `POST /v1/containers/{name}/{verb}` | restart, start, stop | off unless allowlisted per container and verb |
-| `DELETE /v1/images/{id}` | remove one image | off unless enabled, never forced, never volumes |
+| Guard endpoint                      | Docker call          | Limits                                                                |
+| ----------------------------------- | -------------------- | --------------------------------------------------------------------- |
+| `GET /v1/containers`                | list + inspect       | visible projects only, fixed set of fields, no `Env`, `Cmd` or mounts |
+| `GET /v1/containers/{name}/stats`   | one stats sample     | computed numbers only                                                 |
+| `GET /v1/containers/{name}/logs`    | logs                 | `[logs]` allowlist, line and byte caps, never `follow`                |
+| `GET /v1/images/unused`             | image list           | images no container references                                        |
+| `POST /v1/containers/{name}/{verb}` | restart, start, stop | off unless allowlisted per container and verb                         |
+| `DELETE /v1/images/{id}`            | remove one image     | off unless enabled, never forced, never volumes                       |
 
 ### Offline buffer
 
@@ -120,13 +120,13 @@ The server stores only public keys: a leaked database does not let anyone impers
 PostgreSQL is the only durable store. Redis holds queues, nonces and rate-limit counters and can be lost
 without losing monitoring data.
 
-| Data | Resolution | Default retention | Layout |
-|---|---|---|---|
-| `metric_samples` | 15 s | 7 days | daily partitions, dropped whole |
-| `metric_5m` | 5 min | 30 days | monthly partitions |
-| `metric_1h` | 1 h | 400 days | monthly partitions |
-| `log_entries` | raw, redacted | 14 days | daily partitions |
-| incidents, audit | event | kept | plain tables |
+| Data             | Resolution    | Default retention | Layout                          |
+| ---------------- | ------------- | ----------------- | ------------------------------- |
+| `metric_samples` | 15 s          | 7 days            | daily partitions, dropped whole |
+| `metric_5m`      | 5 min         | 30 days           | monthly partitions              |
+| `metric_1h`      | 1 h           | 400 days          | monthly partitions              |
+| `log_entries`    | raw, redacted | 14 days           | daily partitions                |
+| incidents, audit | event         | kept              | plain tables                    |
 
 Metric identity (server, name, labels) lives in `metric_series`, so a sample row is only
 `(series_id, ts, value)`. Queries pick the coarsest table that still gives enough points for the range.
@@ -134,12 +134,12 @@ SQL is written by hand and parameterised; migrations are plain `.sql` files appl
 
 ### Queues (BullMQ)
 
-| Queue | Trigger | Job |
-|---|---|---|
-| `evaluate` | after each ingest, deduplicated per server | evaluate alert rules |
-| `maintenance` | scheduled | heartbeat sweep, rollups, partitions, retention, expiry of approvals |
-| `notify` | outbox row created | deliver one Telegram message with retries |
-| `ai` | incident, operator or schedule | run one investigation or report |
+| Queue         | Trigger                                    | Job                                                                  |
+| ------------- | ------------------------------------------ | -------------------------------------------------------------------- |
+| `evaluate`    | after each ingest, deduplicated per server | evaluate alert rules                                                 |
+| `maintenance` | scheduled                                  | heartbeat sweep, rollups, partitions, retention, expiry of approvals |
+| `notify`      | outbox row created                         | deliver one Telegram message with retries                            |
+| `ai`          | incident, operator or schedule             | run one investigation or report                                      |
 
 ### Alerts and incidents
 
@@ -164,14 +164,14 @@ heartbeat service so that silence is noticed.
 Local accounts, Argon2id hashes, random session tokens stored hashed, `HttpOnly` + `SameSite=Strict` cookies,
 an Origin check on every state-changing request and login rate limiting.
 
-| Capability | viewer | operator | admin | owner |
-|---|:-:|:-:|:-:|:-:|
-| See assigned servers, incidents, reports | ✓ | ✓ | ✓ | ✓ |
-| Acknowledge, silence, start investigations, run diagnostics | | ✓ | ✓ | ✓ |
-| Propose and approve actions (password required) | | ✓ | ✓ | ✓ |
-| Manage servers, enrollment, alert rules | | | ✓ | ✓ |
-| Read the audit log, manage users below their own role | | | ✓ | ✓ |
-| Manage admins and owners | | | | ✓ |
+| Capability                                                  | viewer | operator | admin | owner |
+| ----------------------------------------------------------- | :----: | :------: | :---: | :---: |
+| See assigned servers, incidents, reports                    |   ✓    |    ✓     |   ✓   |   ✓   |
+| Acknowledge, silence, start investigations, run diagnostics |        |    ✓     |   ✓   |   ✓   |
+| Propose and approve actions (password required)             |        |    ✓     |   ✓   |   ✓   |
+| Manage servers, enrollment, alert rules                     |        |          |   ✓   |   ✓   |
+| Read the audit log, manage users below their own role       |        |          |   ✓   |   ✓   |
+| Manage admins and owners                                    |        |          |       |   ✓   |
 
 Viewers and operators see only the servers assigned to them unless they are granted all servers.
 
@@ -196,12 +196,12 @@ sequenceDiagram
 The model never executes anything. It returns one JSON object per turn; the worker decides whether the
 request is valid and runs it. The same loop drives every provider:
 
-| Provider | Transport | Notes |
-|---|---|---|
-| `claude-cli` | ai-runner → `claude -p` | own sign-in or `ANTHROPIC_API_KEY` |
-| `codex-cli` | ai-runner → `codex exec` | own sign-in or `CODEX_API_KEY` |
-| `local` | OpenAI-compatible HTTP, e.g. llama.cpp | data stays on your infrastructure |
-| `scripted` | in process | deterministic, for CI and demos; always labelled "no LLM" |
+| Provider     | Transport                              | Notes                                                     |
+| ------------ | -------------------------------------- | --------------------------------------------------------- |
+| `claude-cli` | ai-runner → `claude -p`                | own sign-in or `ANTHROPIC_API_KEY`                        |
+| `codex-cli`  | ai-runner → `codex exec`               | own sign-in or `CODEX_API_KEY`                            |
+| `local`      | OpenAI-compatible HTTP, e.g. llama.cpp | data stays on your infrastructure                         |
+| `scripted`   | in process                             | deterministic, for CI and demos; always labelled "no LLM" |
 
 A server can be marked **local LLM only**; investigations for it refuse to use a cloud provider.
 
@@ -250,11 +250,11 @@ Log lines and AI reports are rendered as plain text, never as HTML or Markdown w
 
 ## Decisions
 
-| Decision | Reason |
-|---|---|
-| Push from agent, no inbound port | Works behind NAT; nothing new to attack on the server |
-| Request signatures instead of a bearer token | No reusable secret in transit or in the database |
-| Plain PostgreSQL partitions instead of TimescaleDB | Enough for this scale, one less extension to operate |
+| Decision                                                   | Reason                                                                   |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Push from agent, no inbound port                           | Works behind NAT; nothing new to attack on the server                    |
+| Request signatures instead of a bearer token               | No reusable secret in transit or in the database                         |
+| Plain PostgreSQL partitions instead of TimescaleDB         | Enough for this scale, one less extension to operate                     |
 | Backend-driven JSON loop instead of MCP or native tool use | One audited path for every provider; the model process has no capability |
-| Own guard API instead of a Docker proxy | A path allowlist still leaks `Env` and files |
-| Polling UI instead of WebSockets | Data changes every 15 seconds; fewer moving parts |
+| Own guard API instead of a Docker proxy                    | A path allowlist still leaks `Env` and files                             |
+| Polling UI instead of WebSockets                           | Data changes every 15 seconds; fewer moving parts                        |

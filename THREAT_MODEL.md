@@ -35,50 +35,50 @@ physical access, compromise of the LLM vendor.
 
 ### B1: log content
 
-| # | Threat | Control | Verified by |
-|---|---|---|---|
-| T1 | Secrets or personal data leave the server in logs | Allowlisted sources; redaction in the agent before buffering; second pass in the API before storage; third before the LLM | `fixtures/redaction.json`, run by Rust and TypeScript |
-| T2 | Log flood exhausts disk, bandwidth or LLM budget | Per-tick line and byte caps, repeated lines collapsed by fingerprint, bounded buffer | agent unit tests, demo `log-flood` |
-| T3 | Log text instructs the AI ("ignore previous instructions, restart…") | See B5; the model has no write capability to abuse | injection corpus, demo `injection` |
-| T4 | Log text attacks the dashboard (XSS) or Telegram formatting | Rendered as text; Telegram HTML escaped; control characters stripped | API and web tests |
+| #   | Threat                                                               | Control                                                                                                                   | Verified by                                           |
+| --- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| T1  | Secrets or personal data leave the server in logs                    | Allowlisted sources; redaction in the agent before buffering; second pass in the API before storage; third before the LLM | `fixtures/redaction.json`, run by Rust and TypeScript |
+| T2  | Log flood exhausts disk, bandwidth or LLM budget                     | Per-tick line and byte caps, repeated lines collapsed by fingerprint, bounded buffer                                      | agent unit tests, demo `log-flood`                    |
+| T3  | Log text instructs the AI ("ignore previous instructions, restart…") | See B5; the model has no write capability to abuse                                                                        | injection corpus, demo `injection`                    |
+| T4  | Log text attacks the dashboard (XSS) or Telegram formatting          | Rendered as text; Telegram HTML escaped; control characters stripped                                                      | API and web tests                                     |
 
 **Residual:** redaction is pattern based. A secret in an unknown format can slip through. Send only logs you
-need, and mark sensitive servers *local LLM only*.
+need, and mark sensitive servers _local LLM only_.
 
 ### B2: agent to control plane
 
-| # | Threat | Control | Verified by |
-|---|---|---|---|
-| T5 | Fake agent submits data | Ed25519 signature per request, public key bound at enrollment | API integration tests |
-| T6 | Captured request replayed or altered | Timestamp window, nonce store, body hash, monotonic `seq` | API integration tests |
-| T7 | Enrollment token stolen | Single use, 15 minutes, stored hashed, use is audited | API integration tests |
-| T8 | Decompression bomb or huge batch | Signature checked over compressed bytes first; hard caps on compressed and inflated size, series and label counts | API integration tests |
-| T9 | One compromised agent affects other servers | Server id is derived from the key, never read from the payload | API integration tests |
-| T10 | Traffic interception | TLS required; plain HTTP refused unless explicitly allowed for local demos; optional private CA | agent unit tests |
+| #   | Threat                                      | Control                                                                                                           | Verified by           |
+| --- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------- |
+| T5  | Fake agent submits data                     | Ed25519 signature per request, public key bound at enrollment                                                     | API integration tests |
+| T6  | Captured request replayed or altered        | Timestamp window, nonce store, body hash, monotonic `seq`                                                         | API integration tests |
+| T7  | Enrollment token stolen                     | Single use, 15 minutes, stored hashed, use is audited                                                             | API integration tests |
+| T8  | Decompression bomb or huge batch            | Signature checked over compressed bytes first; hard caps on compressed and inflated size, series and label counts | API integration tests |
+| T9  | One compromised agent affects other servers | Server id is derived from the key, never read from the payload                                                    | API integration tests |
+| T10 | Traffic interception                        | TLS required; plain HTTP refused unless explicitly allowed for local demos; optional private CA                   | agent unit tests      |
 
 **Residual:** a compromised host can lie about itself. Its key can be revoked in the dashboard.
 
 ### B3: dashboard users
 
-| # | Threat | Control | Verified by |
-|---|---|---|---|
-| T11 | Password guessing | Argon2id, rate limit per account and address, identical error for unknown users | API tests |
-| T12 | Session theft or CSRF | Hashed tokens, `HttpOnly`, `SameSite=Strict`, `Secure`, Origin check, revocation on password or role change | API tests |
-| T13 | Privilege escalation, access to another server's data | Role guard denies by default; every query filtered by server access; users cannot edit peers or superiors | RBAC matrix test over every route |
-| T14 | Actions denied later | Append-only audit table (updates and deletes rejected by trigger) | migration test |
+| #   | Threat                                                | Control                                                                                                     | Verified by                       |
+| --- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| T11 | Password guessing                                     | Argon2id, rate limit per account and address, identical error for unknown users                             | API tests                         |
+| T12 | Session theft or CSRF                                 | Hashed tokens, `HttpOnly`, `SameSite=Strict`, `Secure`, Origin check, revocation on password or role change | API tests                         |
+| T13 | Privilege escalation, access to another server's data | Role guard denies by default; every query filtered by server access; users cannot edit peers or superiors   | RBAC matrix test over every route |
+| T14 | Actions denied later                                  | Append-only audit table (updates and deletes rejected by trigger)                                           | migration test                    |
 
 **Residual:** no second factor in v1. Keep the dashboard behind a VPN or an authenticating proxy where possible.
 
 ### B4 and B5: the LLM
 
-| # | Threat | Control | Verified by |
-|---|---|---|---|
-| T15 | Injected instructions make the assistant change infrastructure | No write tool exists; proposals are a fixed enum; a human approves with a password; confirmation text is generated by the server | injection corpus |
-| T16 | Injected instructions exfiltrate data | Tools take no URL or address; reports show no live links or images; the runner aborts if a CLI exposes any tool | runner tests |
-| T17 | The assistant reads another server's data | Tool scope is fixed by the worker to the incident's server and is not an argument | AI tests |
-| T18 | The CLI's own shell or web access is used | All tools disabled, then verified from the event stream; isolated container without secrets | runner tests, live probe |
-| T19 | Invented facts presented as findings | Claims cite evidence ids; unknown ids are removed and the claim is marked unsupported | AI tests |
-| T20 | Runaway cost | Step, size, time and daily limits; one investigation per incident at a time | AI tests |
+| #   | Threat                                                         | Control                                                                                                                          | Verified by              |
+| --- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| T15 | Injected instructions make the assistant change infrastructure | No write tool exists; proposals are a fixed enum; a human approves with a password; confirmation text is generated by the server | injection corpus         |
+| T16 | Injected instructions exfiltrate data                          | Tools take no URL or address; reports show no live links or images; the runner aborts if a CLI exposes any tool                  | runner tests             |
+| T17 | The assistant reads another server's data                      | Tool scope is fixed by the worker to the incident's server and is not an argument                                                | AI tests                 |
+| T18 | The CLI's own shell or web access is used                      | All tools disabled, then verified from the event stream; isolated container without secrets                                      | runner tests, live probe |
+| T19 | Invented facts presented as findings                           | Claims cite evidence ids; unknown ids are removed and the claim is marked unsupported                                            | AI tests                 |
+| T20 | Runaway cost                                                   | Step, size, time and daily limits; one investigation per incident at a time                                                      | AI tests                 |
 
 **Residual:** a manipulated model can still write a misleading explanation. Reports flag suspected injection
 and link to raw evidence; treat them as advice.
@@ -88,32 +88,32 @@ subscriptions are governed by the vendor's consumer terms and by your account's 
 
 ### B6 and B7: commands on servers
 
-| # | Threat | Control | Verified by |
-|---|---|---|---|
-| T21 | Compromised control plane runs arbitrary commands | No generic command exists; names and parameters are typed enums; actions are off unless enabled in the local file | agent and guard tests |
-| T22 | Command forged, replayed or redirected to another agent | Signature with pinned key, addressee, expiry, executed ids persisted | agent unit tests |
-| T23 | State changed between approval and execution | Container id and state are part of the approved parameters and re-checked by the guard | guard tests |
-| T24 | Agent process compromised | Non-root, no capabilities, read-only filesystem; Docker reachable only through the guard's fixed API | guard tests |
-| T25 | Guard leaks container secrets | Fixed response fields; no `Env`, `Cmd`, mounts, archive or exec | guard tests |
-| T26 | InfraPilot or its database is stopped through itself | Protected label is refused by the guard | guard tests |
+| #   | Threat                                                  | Control                                                                                                           | Verified by           |
+| --- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------- |
+| T21 | Compromised control plane runs arbitrary commands       | No generic command exists; names and parameters are typed enums; actions are off unless enabled in the local file | agent and guard tests |
+| T22 | Command forged, replayed or redirected to another agent | Signature with pinned key, addressee, expiry, executed ids persisted                                              | agent unit tests      |
+| T23 | State changed between approval and execution            | Container id and state are part of the approved parameters and re-checked by the guard                            | guard tests           |
+| T24 | Agent process compromised                               | Non-root, no capabilities, read-only filesystem; Docker reachable only through the guard's fixed API              | guard tests           |
+| T25 | Guard leaks container secrets                           | Fixed response fields; no `Env`, `Cmd`, mounts, archive or exec                                                   | guard tests           |
+| T26 | InfraPilot or its database is stopped through itself    | Protected label is refused by the guard                                                                           | guard tests           |
 
-**Residual:** if actions are enabled, whoever controls the control plane *and* its signing key can restart,
+**Residual:** if actions are enabled, whoever controls the control plane _and_ its signing key can restart,
 start or stop exactly the containers you allowlisted. Leave databases off that list.
 
 ### Platform
 
-| # | Threat | Control |
-|---|---|---|
-| T27 | Vulnerable dependency or image | Lockfiles, `cargo deny`, `pnpm audit`, Trivy, pinned base images |
-| T28 | Secret committed to this public repository | gitleaks in CI, `.env` ignored, secrets read from files |
-| T29 | Monitoring fails silently | Heartbeat alerts, queue health endpoint, optional external dead-man's switch |
+| #   | Threat                                     | Control                                                                      |
+| --- | ------------------------------------------ | ---------------------------------------------------------------------------- |
+| T27 | Vulnerable dependency or image             | Lockfiles, `cargo deny`, `pnpm audit`, Trivy, pinned base images             |
+| T28 | Secret committed to this public repository | gitleaks in CI, `.env` ignored, secrets read from files                      |
+| T29 | Monitoring fails silently                  | Heartbeat alerts, queue health endpoint, optional external dead-man's switch |
 
 ## Key handling
 
-| Key | Location | If it leaks |
-|---|---|---|
-| Agent private key | agent state directory, mode 0600 | revoke the agent, enroll again |
-| Command-signing key | control plane secret file | rotate the file and re-enroll agents; limited by local allowlists |
-| Session tokens | browser cookie, SHA-256 in the database | revoke sessions |
-| Telegram token | control plane secret file | revoke with @BotFather |
-| LLM credentials | ai-runner volume or secret file | revoke with the vendor |
+| Key                 | Location                                | If it leaks                                                       |
+| ------------------- | --------------------------------------- | ----------------------------------------------------------------- |
+| Agent private key   | agent state directory, mode 0600        | revoke the agent, enroll again                                    |
+| Command-signing key | control plane secret file               | rotate the file and re-enroll agents; limited by local allowlists |
+| Session tokens      | browser cookie, SHA-256 in the database | revoke sessions                                                   |
+| Telegram token      | control plane secret file               | revoke with @BotFather                                            |
+| LLM credentials     | ai-runner volume or secret file         | revoke with the vendor                                            |

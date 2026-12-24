@@ -421,6 +421,7 @@ async fn send_loop(state: Arc<State>, transport: Arc<Transport>, identity: Arc<I
             v: PROTOCOL_VERSION,
             epoch,
             agent_version: env!("CARGO_PKG_VERSION").to_owned(),
+            interval_seconds: state.config.agent.interval_seconds,
             capabilities: state.capabilities(),
             ticks,
         };

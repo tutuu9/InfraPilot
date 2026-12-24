@@ -138,6 +138,11 @@ impl Guard {
                 .map(|h| h.status)
                 .filter(|s| !s.is_empty() && s != "none"),
             restart_count: inspect.restart_count,
+            long_running: inspect
+                .host_config
+                .as_ref()
+                .and_then(|h| h.restart_policy.as_ref())
+                .is_some_and(|p| matches!(p.name.as_str(), "always" | "unless-stopped")),
             exit_code: (!running).then_some(inspect.state.exit_code),
             oom_killed: inspect.state.oom_killed,
             started_at: real_time(inspect.state.started_at),
