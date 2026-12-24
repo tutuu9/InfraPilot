@@ -3,12 +3,15 @@ import {
   type CurrentUser,
   type IncidentDetail,
   type IncidentSummary,
+  type InvestigationSummary,
   NoteRequest,
   type Page,
   type TimelineEntry,
 } from '@infrapilot/contracts';
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { Actions } from '../actions/actions.js';
+import { INVESTIGATION, INVESTIGATIONS } from '../ai/ai.controller.js';
 import { Access, By, ServerAccess, User } from '../auth/access.js';
 import { type Actor, Audit } from '../common/audit.js';
 import { Db } from '../common/db.js';
@@ -31,6 +34,7 @@ export class IncidentsController {
     private readonly access: ServerAccess,
     private readonly incidents: Incidents,
     private readonly audit: Audit,
+    private readonly actions: Actions,
   ) {}
 
   @Access('viewer')
@@ -51,20 +55,22 @@ export class IncidentsController {
 
   @Access('viewer')
   @Get('incidents/:id')
-  async detail(
-    @User() user: CurrentUser,
-    @Param('id', UuidPipe) id: string,
-  ): Promise<Omit<IncidentDetail, 'investigations' | 'actions'>> {
+  async detail(@User() user: CurrentUser, @Param('id', UuidPipe) id: string): Promise<IncidentDetail> {
     const incident = await this.load(user, id);
-    const [alerts, timeline] = await Promise.all([
+    const [alerts, timeline, investigations, actions] = await Promise.all([
       this.db.query<AlertDto>(`${ALERT} where a.incident_id = $1 order by a.opened_at`, [id]),
       this.db.query<TimelineEntry>(
         `select e.id::text, e.ts, e.kind, e.message, u.name as actor from incident_events e
          left join users u on u.id = e.actor_id where e.incident_id = $1 order by e.ts, e.id limit 500`,
         [id],
       ),
+      this.db.query<InvestigationSummary>(
+        `select ${INVESTIGATION} ${INVESTIGATIONS} where v.incident_id = $1 order by v.created_at desc limit 20`,
+        [id],
+      ),
+      this.actions.list(user, id),
     ]);
-    return { ...incident, alerts, timeline };
+    return { ...incident, alerts, timeline, investigations, actions };
   }
 
   /** Says "I am on it" and stops reminders. */

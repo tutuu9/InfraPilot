@@ -171,6 +171,7 @@ export class Harness {
 /** Speaks the agent protocol exactly like the Rust agent. */
 export class FakeAgent {
   epoch = randomUUID();
+  capabilities = { diagnostics: ['top_processes'], imagePrune: false };
   seq = 0;
 
   private constructor(
@@ -228,8 +229,32 @@ export class FakeAgent {
       epoch: this.epoch,
       agentVersion: '0.1.0',
       intervalSeconds: 15,
-      capabilities: { diagnostics: ['top_processes'], imagePrune: false },
+      capabilities: this.capabilities,
       ticks: ticks.map((tick) => ({ seq: ++this.seq, ts: Date.now(), ...tick })),
+    };
+  }
+
+  /** Answers commands until stopped and records them, like a running agent. */
+  serve(answer: (command: any) => object): { commands: any[]; stop(): Promise<void> } {
+    const commands: any[] = [];
+    let running = true;
+    const loop = (async () => {
+      while (running) {
+        const reply = await this.send('GET', '/agent/v1/commands?wait=1');
+        for (const { payload } of reply.body.commands ?? []) {
+          const command = JSON.parse(payload);
+          commands.push(command);
+          const result = { startedAt: 1, finishedAt: 2, ok: true, ...answer(command) };
+          await this.send('POST', `/agent/v1/commands/${command.id}/result`, result);
+        }
+      }
+    })();
+    return {
+      commands,
+      stop: async () => {
+        running = false;
+        await loop;
+      },
     };
   }
 
@@ -240,7 +265,7 @@ export class FakeAgent {
 
 export const container = (name: string, extra: Record<string, unknown> = {}) => ({
   name,
-  id: 'a'.repeat(64),
+  id: 'a1'.repeat(32),
   image: `${name}:1`,
   project: 'demo',
   service: name,

@@ -10,6 +10,7 @@ import {
 } from '@infrapilot/contracts';
 import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
+import { Actions } from '../actions/actions.js';
 import { Access, Agent } from '../auth/access.js';
 import { ApiException, badRequest, UuidPipe, zod } from '../common/errors.js';
 import { cleanText, mapStrings } from '../common/text.js';
@@ -46,6 +47,7 @@ export class AgentController {
     private readonly enrollment: Enrollment,
     private readonly ingest: Ingest,
     private readonly commands: Commands,
+    private readonly actions: Actions,
   ) {}
 
   @Access('public')
@@ -86,7 +88,10 @@ export class AgentController {
     @Param('id', UuidPipe) id: string,
     @Body() body: unknown,
   ): Promise<{ ok: true }> {
-    await this.commands.complete(agent, id, CommandResult.parse(await unpack(body)));
+    await this.actions.finish(
+      id,
+      await this.commands.complete(agent, id, CommandResult.parse(await unpack(body))),
+    );
     return { ok: true };
   }
 }

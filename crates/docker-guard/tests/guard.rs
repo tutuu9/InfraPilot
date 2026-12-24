@@ -166,6 +166,7 @@ async fn listing_hides_other_projects_and_secrets() {
     assert_eq!(body[0]["name"], "feloza-api-1");
     assert_eq!(body[0]["cpuLimit"], 0.5);
     assert_eq!(body[0]["actions"], json!([]));
+    assert_eq!(body[0]["longRunning"], true);
 }
 
 #[tokio::test]

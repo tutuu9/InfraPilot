@@ -90,16 +90,26 @@ export class Commands {
     );
   }
 
-  /** Stores the first result; a repeated report is accepted and ignored. */
-  async complete(agent: AgentIdentity, commandId: string, result: CommandResult): Promise<void> {
-    const safe = mapStrings(result, (text) => redactor.redact(cleanText(text)));
-    const row = await this.db.maybe<{ finished: boolean }>(
-      `update commands set result = coalesce(result, $3), finished_at = coalesce(finished_at, now())
-       where id = $1 and agent_id = $2 returning true as finished`,
-      [commandId, agent.id, JSON.stringify(safe)],
+  /** Stores and returns the first result; a repeated report changes nothing. */
+  async complete(agent: AgentIdentity, commandId: string, result: CommandResult): Promise<CommandResult> {
+    const command = await this.db.maybe<{ kind: Command['kind'] }>(
+      'select kind from commands where id = $1 and agent_id = $2',
+      [commandId, agent.id],
     );
-    if (!row) throw notFound('Command');
+    if (!command) throw notFound('Command');
+    // Diagnostics carry log lines and command names. Action results are ids and states, which the
+    // redactor would mistake for keys.
+    const safe =
+      command.kind === 'diagnostic'
+        ? mapStrings(result, (text) => redactor.redact(cleanText(text)))
+        : mapStrings(result, cleanText);
+    const row = await this.db.one<{ result: CommandResult }>(
+      `update commands set result = coalesce(result, $2), finished_at = coalesce(finished_at, now())
+       where id = $1 returning result`,
+      [commandId, JSON.stringify(safe)],
+    );
     await this.redis.signal(`result:${commandId}`);
+    return row.result;
   }
 
   async result(commandId: string): Promise<CommandResult | null> {

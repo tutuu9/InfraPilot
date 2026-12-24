@@ -1,6 +1,8 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { type Job, type RedisClient, Worker } from 'bullmq';
 import type { Redis } from 'ioredis';
+import { Actions } from '../actions/actions.js';
+import { Investigator } from '../ai/investigator.js';
 import { AlertEngine } from '../alerts/engine.js';
 import { Notifier } from '../alerts/notifier.js';
 import { CONFIG, type Config } from '../common/config.js';
@@ -21,6 +23,8 @@ export class Processors implements OnModuleDestroy {
   constructor(
     private readonly jobs: Jobs,
     private readonly alerts: AlertEngine,
+    private readonly actions: Actions,
+    private readonly investigator: Investigator,
     private readonly notifier: Notifier,
     private readonly metrics: Metrics,
     private readonly housekeeping: Housekeeping,
@@ -31,6 +35,8 @@ export class Processors implements OnModuleDestroy {
   private readonly schedule: Record<string, { every: number; run: () => Promise<unknown> }> = {
     heartbeats: { every: 5 * SECOND, run: () => this.alerts.sweepHeartbeats() },
     outbox: { every: 5 * SECOND, run: () => this.notifier.sweep() },
+    approvals: { every: 10 * SECOND, run: () => this.actions.expire() },
+    analyses: { every: 10 * SECOND, run: () => this.analyses() },
     pulse: { every: MINUTE, run: () => this.housekeeping.pulse() },
     rollup: { every: 5 * MINUTE, run: () => this.metrics.rollup() },
     clean: { every: 60 * MINUTE, run: () => this.housekeeping.clean() },
@@ -39,7 +45,8 @@ export class Processors implements OnModuleDestroy {
   async start(): Promise<void> {
     this.work('evaluate', 4, (job) => this.alerts.evaluate(job.data.serverId));
     this.work('notify', 2, (job) => this.notifier.deliver(job.data.notificationId));
-    this.work('maintenance', 2, async (job) => {
+    this.work('ai', 1, (job) => this.investigator.run(job.data.investigationId));
+    this.work('maintenance', 3, async (job) => {
       await this.schedule[job.name]?.run();
     });
     const queue = this.jobs.queues.maintenance;
@@ -55,6 +62,12 @@ export class Processors implements OnModuleDestroy {
     }
     await this.housekeeping.pulse();
     this.logger.log('worker started');
+  }
+
+  private async analyses(): Promise<void> {
+    await this.investigator.recover();
+    await this.investigator.startAutomatic();
+    await this.investigator.startScheduled();
   }
 
   private work(name: QueueName, concurrency: number, run: (job: Job) => Promise<unknown>): void {

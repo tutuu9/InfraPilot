@@ -35,18 +35,18 @@ Status: `[x]` done and verified, `[ ]` open.
 
 ## 5. AI SRE assistant
 
-- [ ] Evidence pack and anomaly detection
-- [ ] Tool loop with per-tool validation and scope
-- [ ] ai-runner for Claude CLI and Codex CLI
-- [ ] Local OpenAI-compatible provider
-- [ ] Reports: incident, question, daily, weekly
-- [ ] Injection corpus
+- [x] Evidence pack and anomaly detection
+- [x] Tool loop with per-tool validation and scope
+- [x] ai-runner for Claude CLI and Codex CLI
+- [x] Local OpenAI-compatible provider
+- [x] Reports: incident, question, daily, weekly
+- [x] Injection corpus
 
 ## 6. Approved actions
 
-- [ ] Proposal, approval, expiry, signing
-- [ ] Execution, pre-check and post-check
-- [ ] Image clean-up with explicit list
+- [x] Proposal, approval, expiry, signing
+- [x] Execution, pre-check and post-check
+- [x] Image clean-up with explicit list
 
 ## 7. Dashboard
 
