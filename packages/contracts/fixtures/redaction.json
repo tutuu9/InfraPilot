@@ -1,0 +1,31 @@
+{
+  "comment": "Shared by crates/agent and packages/contracts. 'absent' strings must not survive; 'present' strings must.",
+  "cases": [
+    { "name": "password assignment", "input": "login failed password=hunter2secret for admin", "absent": ["hunter2secret"], "present": ["login failed", "[secret]"] },
+    { "name": "json password", "input": "{\"user\":\"bob\",\"password\":\"p@ss w0rd!\",\"ok\":false}", "absent": ["p@ss w0rd!"], "present": ["\"user\":\"bob\"", "[secret]"] },
+    { "name": "api key header", "input": "X-Api-Key: 9f8a7b6c5d4e3f2a", "absent": ["9f8a7b6c5d4e3f2a"], "present": ["[secret]"] },
+    { "name": "bearer token", "input": "Authorization: Bearer abc.def-123_456", "absent": ["abc.def-123_456"], "present": ["[secret]"] },
+    { "name": "basic auth", "input": "authorization: Basic dXNlcjpwYXNz", "absent": ["dXNlcjpwYXNz"], "present": ["[secret]"] },
+    { "name": "jwt", "input": "token rejected eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U", "absent": ["eyJhbGciOiJIUzI1NiJ9"], "present": ["token rejected", "[jwt]"] },
+    { "name": "database url", "input": "connect postgres://feloza:s3cr3tpw@db:5432/feloza failed", "absent": ["s3cr3tpw"], "present": ["postgres://", "@db:5432/feloza failed"] },
+    { "name": "redis url without user", "input": "redis://:topsecret@redis:6379/0", "absent": ["topsecret"], "present": ["@redis:6379/0"] },
+    { "name": "aws key", "input": "using AKIAIOSFODNN7EXAMPLE for upload", "absent": ["AKIAIOSFODNN7EXAMPLE"], "present": ["for upload"] },
+    { "name": "github token", "input": "push with ghp_abcdefghijklmnopqrstuvwxyz0123456789", "absent": ["ghp_abcdefghijklmnopqrstuvwxyz0123456789"], "present": ["push with"] },
+    { "name": "telegram bot token", "input": "POST /bot123456789:AAExampleExampleExampleExampleExample/sendMessage", "absent": ["AAExampleExampleExampleExampleExample"], "present": ["/sendMessage"] },
+    { "name": "email", "input": "rejected mail from anna.k@example.com", "absent": ["anna.k", "example.com"], "present": ["rejected mail from <email:"] },
+    { "name": "public ipv4", "input": "auth failure from 203.0.113.77 port 5122", "absent": ["203.0.113.77"], "present": ["auth failure from <ip:", "port 5122"] },
+    { "name": "private ipv4 stays", "input": "upstream 10.0.3.4:8080 refused, also 127.0.0.1 and 172.18.0.5 and 192.168.1.9", "absent": [], "present": ["10.0.3.4:8080", "127.0.0.1", "172.18.0.5", "192.168.1.9"] },
+    { "name": "public ipv6", "input": "client 2001:db8:85a3::8a2e:370:7334 closed", "absent": ["2001:db8:85a3::8a2e:370:7334"], "present": ["client <ip:", "closed"] },
+    { "name": "time is not ipv6", "input": "at 12:34:56 worker started", "absent": [], "present": ["at 12:34:56 worker started"] },
+    { "name": "phone", "input": "sms to +380501234567 failed", "absent": ["+380501234567"], "present": ["sms to [phone] failed"] },
+    { "name": "card number", "input": "charge 4111 1111 1111 1111 declined", "absent": ["4111 1111 1111 1111"], "present": ["charge [card] declined"] },
+    { "name": "long order number is not a card", "input": "order 1234567890123456 created", "absent": [], "present": ["order 1234567890123456 created"] },
+    { "name": "session cookie", "input": "Cookie: sid=abcdef123456; theme=dark", "absent": ["abcdef123456"], "present": ["[secret]"] },
+    { "name": "query secret", "input": "GET /reset?token=Zm9vYmFyYmF6&lang=en 500", "absent": ["Zm9vYmFyYmF6"], "present": ["GET /reset?token=[secret]", "lang=en 500"] },
+    { "name": "private key", "input": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBg\n-----END PRIVATE KEY-----", "absent": ["MIIEvQIBADANBg"], "present": ["[private-key]"] },
+    { "name": "opaque token", "input": "refresh q7Xv2LmN9pRt4KsW8yBc3DfG6hJk1ZaQ5eU0 expired", "absent": ["q7Xv2LmN9pRt4KsW8yBc3DfG6hJk1ZaQ5eU0"], "present": ["refresh [token] expired"] },
+    { "name": "uuid stays", "input": "job 6f1c2b1e-8f1d-4c55-9a53-2b8f8c1d7e10 failed", "absent": [], "present": ["6f1c2b1e-8f1d-4c55-9a53-2b8f8c1d7e10"] },
+    { "name": "plain text stays", "input": "ERROR: could not extend file \"base/16384/2619\": No space left on device", "absent": [], "present": ["ERROR: could not extend file \"base/16384/2619\": No space left on device"] },
+    { "name": "words containing token stay", "input": "tokenizer loaded 32000 entries, passwordless login enabled", "absent": [], "present": ["tokenizer loaded 32000 entries, passwordless login enabled"] }
+  ]
+}

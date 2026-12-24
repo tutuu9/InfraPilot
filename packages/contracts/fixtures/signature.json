@@ -1,0 +1,20 @@
+{
+  "comment": "Test-only key made of 32 bytes of 0x07. Shared by Rust and TypeScript.",
+  "seedHex": "0707070707070707070707070707070707070707070707070707070707070707",
+  "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+  "request": {
+    "method": "POST",
+    "path": "/agent/v1/ingest",
+    "agentId": "0b8f8a52-6a0e-4e0d-9d38-3f0a4bb5c001",
+    "timestamp": 1780000000000,
+    "nonce": "00112233445566778899aabbccddeeff",
+    "body": "{\"v\":1}",
+    "canonical": "infrapilot-v1\nPOST\n/agent/v1/ingest\n0b8f8a52-6a0e-4e0d-9d38-3f0a4bb5c001\n1780000000000\n00112233445566778899aabbccddeeff\nafbf9d0f3560b0fd7795e81c42a0a79ee6b6fc67e064f77826aee642cad28d91",
+    "signature": "8/f1SWmt+BxfkPvTvhpBvBEWrjWF+BbUaITsshriCg9eSwgUbX3ub48Q+jcQc9LEDZb1gOglr/aTZJg4jS3NCw=="
+  },
+  "command": {
+    "agentId": "0b8f8a52-6a0e-4e0d-9d38-3f0a4bb5c001",
+    "payload": "{\"v\":1,\"id\":\"0b8f8a52-6a0e-4e0d-9d38-3f0a4bb5c0aa\",\"kind\":\"diagnostic\",\"name\":\"top_processes\",\"params\":{\"limit\":5},\"issuedAt\":1780000000000,\"expiresAt\":1780000060000}",
+    "signature": "v55wUFbQE5tdP2c/1GIwuFb19HJEGk/E11N3+GYeh0Z/fuoOJ3qUjrCpuMQoUkZesdpzN239Z/A8HjWw/KxYAA=="
+  }
+}
