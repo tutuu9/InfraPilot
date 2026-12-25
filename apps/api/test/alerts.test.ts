@@ -297,11 +297,11 @@ describe('rule types', () => {
       await h.owner('GET', `/api/incidents/${list.find((i: any) => i.category === 'maintenance').id}`)
     ).body;
     expect(alerts.map((a: any) => a.title)).toEqual([
-      'Certificate of mail expires in 5d 2h',
       'Backup pg is 1d 6h old',
+      'Certificate of mail expires in 5d 2h',
     ]);
-    expect(alerts[0].summary).toContain(new Date(notAfter).toISOString().slice(0, 16).replace('T', ' '));
-    expect(alerts[1].summary).toContain(new Date(lastAt).toISOString().slice(0, 16).replace('T', ' '));
+    expect(alerts[1].summary).toContain(new Date(notAfter).toISOString().slice(0, 16).replace('T', ' '));
+    expect(alerts[0].summary).toContain(new Date(lastAt).toISOString().slice(0, 16).replace('T', ' '));
   });
 
   test('an anomaly is judged against the last day of the same series', async () => {

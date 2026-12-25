@@ -63,7 +63,11 @@ export class IncidentsController {
   async detail(@User() user: CurrentUser, @Param('id', UuidPipe) id: string): Promise<IncidentDetail> {
     const incident = await this.load(user, id);
     const [alerts, timeline, investigations, actions] = await Promise.all([
-      this.db.query<AlertDto>(`${ALERT} where a.incident_id = $1 order by a.status, a.opened_at desc`, [id]),
+      // Alerts found by one evaluation share their time, so the title settles the order.
+      this.db.query<AlertDto>(
+        `${ALERT} where a.incident_id = $1 order by a.status, a.opened_at desc, a.title, a.id`,
+        [id],
+      ),
       this.db.query<TimelineEntry>(
         `select e.id::text, e.ts, e.kind, e.message, u.name as actor from incident_events e
          left join users u on u.id = e.actor_id where e.incident_id = $1 order by e.ts, e.id limit 500`,
@@ -127,7 +131,7 @@ export class IncidentsController {
     return this.db.query<AlertDto>(
       `${ALERT} where ($1::uuid[] is null or a.server_id = any($1)) and ($2::uuid is null or a.server_id = $2)
          and ($3 = 'all' or a.status = 'firing')
-       order by a.status, array_position(array['critical', 'warning', 'info'], a.severity), a.opened_at desc limit 200`,
+       order by a.status, array_position(array['critical', 'warning', 'info'], a.severity), a.opened_at desc, a.title, a.id limit 200`,
       [await this.access.scope(user), query.serverId ?? null, query.state],
     );
   }

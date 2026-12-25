@@ -116,7 +116,7 @@ export class EvidenceBuilder {
         `select type, subject, title, status = 'firing' as firing from (
            select distinct on (type, subject) * from alerts where incident_id = $1
            order by type, subject, opened_at desc
-         ) latest order by status, opened_at`,
+         ) latest order by status, opened_at, title`,
         [scope.incidentId],
       ),
       this.db.query<Facts['services'][number]>(
@@ -161,7 +161,7 @@ export class EvidenceBuilder {
       opened_at: Date;
       resolved_at: Date | null;
     }>(
-      'select title, summary, severity, status, opened_at, resolved_at from alerts where incident_id = $1 order by opened_at limit 40',
+      'select title, summary, severity, status, opened_at, resolved_at from alerts where incident_id = $1 order by opened_at, title, id limit 40',
       [scope.incidentId],
     );
     const lines = rows.map(
