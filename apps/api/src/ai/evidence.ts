@@ -1,9 +1,15 @@
-import { type EvidenceItem, type MetricName, metricDefinition } from '@infrapilot/contracts';
+import {
+  type EvidenceItem,
+  formatDuration,
+  formatValue,
+  type MetricName,
+  metricDefinition,
+} from '@infrapilot/contracts';
 import { Injectable } from '@nestjs/common';
 import { describeState } from '../agent/state.js';
-import { formatTime, formatValue } from '../alerts/conditions.js';
+import { formatTime } from '../alerts/conditions.js';
 import { Db } from '../common/db.js';
-import { formatDuration, redactor, truncate } from '../common/text.js';
+import { redactor, truncate } from '../common/text.js';
 
 export type NewEvidence = Omit<EvidenceItem, 'id'>;
 
@@ -106,7 +112,11 @@ export class EvidenceBuilder {
   async facts(scope: Scope): Promise<Facts> {
     const [alerts, services] = await Promise.all([
       this.db.query<Facts['alerts'][number]>(
-        `select type, subject, title, status = 'firing' as firing from alerts where incident_id = $1 order by opened_at`,
+        // A reopened incident holds the same problem several times; only its latest state counts.
+        `select type, subject, title, status = 'firing' as firing from (
+           select distinct on (type, subject) * from alerts where incident_id = $1
+           order by type, subject, opened_at desc
+         ) latest order by status, opened_at`,
         [scope.incidentId],
       ),
       this.db.query<Facts['services'][number]>(
@@ -230,7 +240,7 @@ export class EvidenceBuilder {
       const typical = r.typical === null ? '' : `, typical day ${f(r.typical)}`;
       return `${title}${r.subject ? ` (${r.subject})` : ''}: latest ${f(r.now)}, average ${f(r.avg)}, peak ${f(r.max)}${typical}`;
     });
-    return item('metrics', `Key metrics, ${clock(scope.from)} to ${clock(scope.to)}`, lines, false);
+    return item('metrics', `Key metrics, ${clock(scope.from)} to ${clock(scope.to)} UTC`, lines, false);
   }
 
   async services(serverId: string): Promise<NewEvidence | null> {
@@ -365,12 +375,9 @@ export class EvidenceBuilder {
     );
     if (rows.length === 0) return null;
     const lines = rows.map((i) => {
-      const length = i.resolved_at
-        ? `lasted ${formatDuration((i.resolved_at.getTime() - i.opened_at.getTime()) / 1000)}`
-        : 'still open';
       const cause = i.cause ? ` Earlier AI analysis (unverified): ${truncate(i.cause, 300)}` : '';
       const notes = i.notes ? ` Notes: ${truncate(i.notes.join('; '), 300)}` : '';
-      return `#${i.number} ${clock(i.opened_at)} ${i.title}, ${length}.${cause}${notes}`;
+      return `#${i.number} ${clock(i.opened_at)} ${i.title}, ${incidentLength(i)}.${cause}${notes}`;
     });
     return item('history', 'Earlier incidents on this server', lines, true);
   }
@@ -381,15 +388,14 @@ export class EvidenceBuilder {
       title: string;
       severity: string;
       opened_at: Date;
-      seconds: number;
+      resolved_at: Date | null;
     }>(
-      `select number, title, severity, opened_at,
-              extract(epoch from coalesce(resolved_at, now()) - opened_at)::float8 as seconds
+      `select number, title, severity, opened_at, resolved_at
        from incidents where server_id = $1 and opened_at between $2 and $3 order by opened_at limit 60`,
       [scope.serverId, scope.from, scope.to],
     );
     const lines = rows.map(
-      (i) => `#${i.number} ${clock(i.opened_at)} [${i.severity}] ${i.title}, ${formatDuration(i.seconds)}`,
+      (i) => `#${i.number} ${clock(i.opened_at)} [${i.severity}] ${i.title}, ${incidentLength(i)}`,
     );
     return item('incidents', 'Incidents in this period', lines.length > 0 ? lines : ['No incidents.'], true);
   }
@@ -455,6 +461,11 @@ export class EvidenceBuilder {
       );
   }
 }
+
+const incidentLength = (i: { opened_at: Date; resolved_at: Date | null }): string =>
+  i.resolved_at
+    ? `lasted ${formatDuration((i.resolved_at.getTime() - i.opened_at.getTime()) / 1000)}`
+    : 'still open';
 
 export const incidentWindow = (openedAt: Date, resolvedAt: Date | null) => ({
   from: new Date(openedAt.getTime() - 10 * MINUTE),

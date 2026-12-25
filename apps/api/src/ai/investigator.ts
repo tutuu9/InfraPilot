@@ -1,4 +1,5 @@
 import {
+  AI_PROVIDER_LABELS,
   type AiProviderName,
   type AiReport,
   type AiStatus,
@@ -74,7 +75,11 @@ export class Investigator {
     return {
       enabled: first !== undefined,
       defaultProvider: first?.name ?? null,
-      providers: this.providers.all.map(({ name, label, cloud }) => ({ name, label, cloud })),
+      providers: this.providers.all.map(({ name, cloud }) => ({
+        name,
+        label: AI_PROVIDER_LABELS[name],
+        cloud,
+      })),
       usedToday: await this.usedToday(),
       dailyLimit: this.config.AI_DAILY_LIMIT,
     };

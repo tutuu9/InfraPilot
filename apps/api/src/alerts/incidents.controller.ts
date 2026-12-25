@@ -27,6 +27,11 @@ const ListQuery = z.object({
 });
 const PAGE = 30;
 
+const AlertsQuery = z.object({
+  serverId: z.uuid().optional(),
+  state: z.enum(['firing', 'all']).default('firing'),
+});
+
 @Controller('api')
 export class IncidentsController {
   constructor(
@@ -58,7 +63,7 @@ export class IncidentsController {
   async detail(@User() user: CurrentUser, @Param('id', UuidPipe) id: string): Promise<IncidentDetail> {
     const incident = await this.load(user, id);
     const [alerts, timeline, investigations, actions] = await Promise.all([
-      this.db.query<AlertDto>(`${ALERT} where a.incident_id = $1 order by a.opened_at`, [id]),
+      this.db.query<AlertDto>(`${ALERT} where a.incident_id = $1 order by a.status, a.opened_at desc`, [id]),
       this.db.query<TimelineEntry>(
         `select e.id::text, e.ts, e.kind, e.message, u.name as actor from incident_events e
          left join users u on u.id = e.actor_id where e.incident_id = $1 order by e.ts, e.id limit 500`,
@@ -82,7 +87,7 @@ export class IncidentsController {
     @By() actor: Actor,
     @Param('id', UuidPipe) id: string,
   ): Promise<void> {
-    await this.load(user, id);
+    const { number, title, serverId } = await this.load(user, id);
     await this.db.tx(async (tx) => {
       const row = await tx.maybe(
         `update incidents set status = 'acknowledged', acknowledged_at = now(), acknowledged_by = $2
@@ -91,7 +96,13 @@ export class IncidentsController {
       );
       if (!row) throw conflict('Only an open incident can be acknowledged');
       await this.incidents.record(tx, id, 'acknowledged', 'Acknowledged', user.id);
-      await this.audit.write(actor, 'incident.acknowledged', id, {}, tx);
+      await this.audit.write(
+        actor,
+        'incident.acknowledged',
+        id,
+        { summary: `#${number} ${title}`, serverId },
+        tx,
+      );
     });
   }
 
@@ -109,11 +120,15 @@ export class IncidentsController {
 
   @Access('viewer')
   @Get('alerts')
-  async alerts(@User() user: CurrentUser): Promise<AlertDto[]> {
+  async alerts(
+    @User() user: CurrentUser,
+    @Query(zod(AlertsQuery)) query: z.output<typeof AlertsQuery>,
+  ): Promise<AlertDto[]> {
     return this.db.query<AlertDto>(
-      `${ALERT} where ($1::uuid[] is null or a.server_id = any($1)) and a.status = 'firing'
-       order by array_position(array['critical', 'warning', 'info'], a.severity), a.opened_at desc limit 200`,
-      [await this.access.scope(user)],
+      `${ALERT} where ($1::uuid[] is null or a.server_id = any($1)) and ($2::uuid is null or a.server_id = $2)
+         and ($3 = 'all' or a.status = 'firing')
+       order by a.status, array_position(array['critical', 'warning', 'info'], a.severity), a.opened_at desc limit 200`,
+      [await this.access.scope(user), query.serverId ?? null, query.state],
     );
   }
 

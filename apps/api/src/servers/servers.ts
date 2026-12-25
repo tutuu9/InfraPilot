@@ -216,11 +216,11 @@ export class Servers {
     const from = query.from ?? new Date(to.getTime() - 24 * 3_600_000);
     const levels = query.level ? LOG_LEVELS.slice(LOG_LEVELS.indexOf(query.level)) : LOG_LEVELS;
     const items = await this.db.query<Raw<LogDto>>(
-      `select id::text, ts, source, service, level, message, count from log_entries
+      `select l.id::text, ts, source, service, level, message, count from log_entries l
        where server_id = $1 and ts >= $2 and ts <= $3 and level = any($4)
          and ($5::text is null or source = $5)
          and ($6::text is null or message ilike '%' || $6 || '%')
-       order by ts desc, id desc limit $7`,
+       order by ts desc, l.id desc limit $7`,
       [serverId, from, to, levels, query.source ?? null, query.q ? escapeLike(query.q) : null, query.limit],
     );
     const sources = await this.db.query<{ source: string }>(

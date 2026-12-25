@@ -24,20 +24,3 @@ export const redactor = new Redactor('control-plane');
 export function truncate(value: string, max: number): string {
   return value.length <= max ? value : `${value.slice(0, max - 1)}…`;
 }
-
-export function formatDuration(seconds: number): string {
-  const units = [
-    ['d', 86_400],
-    ['h', 3600],
-    ['m', 60],
-    ['s', 1],
-  ] as const;
-  let rest = Math.max(0, Math.round(seconds));
-  const parts: string[] = [];
-  for (const [unit, size] of units) {
-    const amount = Math.floor(rest / size);
-    if (amount > 0 && parts.length < 2) parts.push(`${amount}${unit}`);
-    rest %= size;
-  }
-  return parts.join(' ') || '0s';
-}

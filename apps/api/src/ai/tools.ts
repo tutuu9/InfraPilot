@@ -4,6 +4,7 @@ import {
   DIAGNOSTIC_NAMES,
   DIAGNOSTICS,
   type DiagnosticName,
+  formatValue,
   isMetricName,
   LOG_LEVELS,
   METRIC_NAMES,
@@ -12,7 +13,6 @@ import {
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { Commands } from '../agent/commands.js';
-import { formatValue } from '../alerts/conditions.js';
 import { type Actor, Audit } from '../common/audit.js';
 import { Db } from '../common/db.js';
 import { truncate } from '../common/text.js';

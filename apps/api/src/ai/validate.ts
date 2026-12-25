@@ -17,7 +17,7 @@ export function validateReport(report: AiReport, evidence: EvidenceItem[]): Vali
   const notes = [
     report.injection_note && text(report.injection_note, 500),
     suspicious.length > 0 &&
-      `${suspicious.join(', ')} contains text that looks like instructions for the assistant.`,
+      `Automatic check: ${suspicious.join(', ')} ${suspicious.length === 1 ? 'contains' : 'contain'} text that looks like instructions for the assistant.`,
     unsafe && 'A suggested step was withheld because it contained a link or a risky command.',
   ].filter((note) => typeof note === 'string' && note !== '');
 

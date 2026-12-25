@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{io::Write, path::PathBuf};
 
 use anyhow::Context;
 use clap::{Args, Parser, Subcommand};
@@ -31,7 +31,7 @@ struct Cli {
 enum Command {
     /// Collect and send data. Enrolls first if a token is given and no identity exists.
     Run(EnrollArgs),
-    /// Register this server with a one-time token.
+    /// Register this server with a one-time token, from a file or typed in.
     Enroll(EnrollArgs),
     /// Validate the configuration file and exit.
     CheckConfig,
@@ -46,15 +46,25 @@ struct EnrollArgs {
     token_file: Option<PathBuf>,
 }
 
+/// Asks for the token when there is no file, so that it never has to touch the disk.
+fn read_token(args: &EnrollArgs) -> anyhow::Result<String> {
+    let text = match &args.token_file {
+        Some(path) => std::fs::read_to_string(path)
+            .with_context(|| format!("cannot read {}", path.display()))?,
+        None => {
+            eprint!("One-time token: ");
+            std::io::stderr().flush()?;
+            let mut line = String::new();
+            std::io::stdin().read_line(&mut line)?;
+            line
+        }
+    };
+    Ok(text.trim().to_owned())
+}
+
 async fn enroll(config: &Config, transport: &Transport, args: &EnrollArgs) -> anyhow::Result<()> {
-    let path = args
-        .token_file
-        .as_ref()
-        .context("this server is not enrolled; pass --token-file with a one-time token")?;
-    let token = std::fs::read_to_string(path)
-        .with_context(|| format!("cannot read {}", path.display()))?
-        .trim()
-        .to_owned();
+    let token = read_token(args)?;
+    anyhow::ensure!(!token.is_empty(), "no token was given");
     let seed = identity::generate_seed()?;
     let hostname = config.host.hostname.clone().unwrap_or_else(|| {
         std::fs::read_to_string("/proc/sys/kernel/hostname")
@@ -115,6 +125,11 @@ async fn main() -> anyhow::Result<()> {
             let transport = Transport::new(&config.server)?;
             let state_dir = config.agent.state_dir.clone();
             if identity::load(&state_dir)?.is_none() {
+                // A service has nobody to ask.
+                anyhow::ensure!(
+                    args.token_file.is_some(),
+                    "this server is not enrolled; run \"infrapilot-agent enroll\" first"
+                );
                 enroll(&config, &transport, &args).await?;
             }
             let identity =

@@ -73,6 +73,13 @@ export function aiTurnJsonSchema(): Record<string, unknown> {
 export const AI_PROVIDERS = ['claude-cli', 'codex-cli', 'local', 'scripted'] as const;
 export type AiProviderName = (typeof AI_PROVIDERS)[number];
 
+export const AI_PROVIDER_LABELS: Record<AiProviderName, string> = {
+  'claude-cli': 'Claude CLI',
+  'codex-cli': 'Codex CLI',
+  local: 'Local model',
+  scripted: 'Built-in rules (no LLM)',
+};
+
 /** Providers that send redacted data to a third party. */
 export const CLOUD_PROVIDERS: readonly AiProviderName[] = ['claude-cli', 'codex-cli'];
 

@@ -2,7 +2,6 @@
   "name": "infrapilot",
   "private": true,
   "type": "module",
-  "license": "MIT",
   "packageManager": "pnpm@11.0.0",
   "engines": {
     "node": ">=24"
@@ -13,7 +12,11 @@
     "test": "pnpm -r run test",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "test:deps": "docker compose -f compose.test.yml up -d --wait"
+    "test:deps": "docker compose -f compose.test.yml up -d --wait",
+    "demo:up": "node demo/cli.mjs up",
+    "demo:down": "node demo/cli.mjs down",
+    "demo:chaos": "node demo/cli.mjs chaos",
+    "demo:e2e": "node demo/e2e.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

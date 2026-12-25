@@ -30,9 +30,11 @@ export class Audit {
 
   async list(cursor: string | undefined, action: string | undefined, limit = 50): Promise<Page<AuditDto>> {
     const rows = await this.db.query<AuditDto & { ts: Date }>(
-      `select id::text, ts, actor, action, target, ip, data from audit_log
-       where ($1::bigint is null or id < $1) and ($2::text is null or action like $2 || '%')
-       order by id desc limit $3`,
+      // "order by id" would sort by the text column of the result, where 99 comes after 129.
+      `select a.id::text, a.ts, a.actor, a.action, a.target, s.name as "serverName", a.ip, a.data
+       from audit_log a left join servers s on s.id::text = coalesce(a.data->>'serverId', a.target)
+       where ($1::bigint is null or a.id < $1) and ($2::text is null or a.action like $2 || '%')
+       order by a.id desc limit $3`,
       [cursor && /^\d{1,18}$/.test(cursor) ? cursor : null, action || null, limit + 1],
     );
     const items = rows.slice(0, limit).map((row) => ({ ...row, ts: row.ts.toISOString() }));

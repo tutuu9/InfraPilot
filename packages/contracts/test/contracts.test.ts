@@ -49,6 +49,22 @@ test('a threshold rule needs a threshold', () => {
   expect(RuleSpec.safeParse({ ...rule, warning: null, critical: null }).success).toBe(false);
 });
 
+test('contradicting limits are rejected', () => {
+  const spec = DEFAULT_RULES.find((r) => r.spec.type === 'metric_threshold')!.spec;
+  const problem = (change: object) =>
+    RuleSpec.safeParse({ ...spec, op: 'above', warning: 80, critical: 90, clear: null, ...change }).error
+      ?.issues[0]?.path[0];
+  expect(problem({})).toBeUndefined();
+  expect(problem({ clear: 80 })).toBeUndefined();
+  expect(problem({ warning: 97 })).toBe('critical');
+  expect(problem({ clear: 85 })).toBe('clear');
+  expect(problem({ warning: null, clear: 95 })).toBe('clear');
+  expect(problem({ op: 'below', warning: 20, critical: 10, clear: 30 })).toBeUndefined();
+  expect(problem({ op: 'below' })).toBe('critical');
+  expect(problem({ op: 'below', warning: 20, critical: 10, clear: 15 })).toBe('clear');
+  expect(RuleSpec.safeParse({ type: 'tls_expiry', warningDays: 3, criticalDays: 14 }).success).toBe(false);
+});
+
 test('nobody manages peers except owners', () => {
   expect(canManageRole('admin', 'admin')).toBe(false);
   expect(canManageRole('admin', 'operator')).toBe(true);

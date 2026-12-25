@@ -29,7 +29,6 @@ export interface TurnResponse {
 
 export interface Provider {
   name: AiProviderName;
-  label: string;
   /** Sends redacted data to a third party. */
   cloud: boolean;
   maxChars: number;
@@ -83,12 +82,11 @@ export class Providers {
 
   constructor(@Inject(CONFIG) config: Config) {
     const available: Record<AiProviderName, () => Provider> = {
-      'claude-cli': () => cli(config, 'claude-cli', 'Claude CLI', config.AI_CLAUDE_MODEL),
-      'codex-cli': () => cli(config, 'codex-cli', 'Codex CLI', config.AI_CODEX_MODEL ?? null),
+      'claude-cli': () => cli(config, 'claude-cli', config.AI_CLAUDE_MODEL),
+      'codex-cli': () => cli(config, 'codex-cli', config.AI_CODEX_MODEL ?? null),
       local: () => local(config),
       scripted: () => ({
         name: 'scripted',
-        label: 'Built-in rules (no LLM)',
         cloud: false,
         maxChars: CLOUD_MAX_CHARS,
         turn: async ({ context }) => ({
@@ -116,11 +114,10 @@ export class Providers {
   }
 }
 
-function cli(config: Config, name: RunnerRequest['provider'], label: string, model: string | null): Provider {
+function cli(config: Config, name: RunnerRequest['provider'], model: string | null): Provider {
   const timeoutMs = config.AI_TIMEOUT_SECONDS * 1000;
   return {
     name,
-    label,
     cloud: true,
     maxChars: CLOUD_MAX_CHARS,
     turn: async ({ system, prompt }) => {
@@ -137,7 +134,6 @@ function local(config: Config): Provider {
   const base = config.AI_LOCAL_URL!.replace(/\/+$/, '').replace(/\/v1$/, '');
   return {
     name: 'local',
-    label: 'Local model',
     cloud: false,
     maxChars: config.AI_LOCAL_CONTEXT_CHARS,
     turn: async ({ system, prompt }) => {

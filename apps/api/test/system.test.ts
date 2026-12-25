@@ -56,13 +56,24 @@ test('the status page shows queues, the worker and storage', async () => {
 });
 
 test('the audit log is paged, filtered and append-only', async () => {
+  // More digits must not end up in front: ids are numbers, although the API sends them as text.
+  for (const id of [999_999, 1_000_000]) {
+    await h.db.query(
+      `insert into audit_log (id, actor, action, target) overriding system value values ($1, 'test', 'server.test', 'x')`,
+      [id],
+    );
+  }
+  await h.db.query("select setval(pg_get_serial_sequence('audit_log', 'id'), 1000000)");
   for (let i = 0; i < 55; i++) await h.addServer();
   const first = (await h.owner('GET', '/api/audit?action=server.')).body;
   expect(first.items).toHaveLength(50);
+  expect(first.items[0].serverName).toEqual(expect.any(String));
   expect(first.items.every((entry: any) => entry.action.startsWith('server.'))).toBe(true);
   const second = (await h.owner('GET', `/api/audit?action=server.&cursor=${first.nextCursor}`)).body;
   expect(second.items.length).toBeGreaterThan(4);
   expect(second.nextCursor).toBeNull();
+  const ids = [...first.items, ...second.items].map((entry: any) => Number(entry.id));
+  expect(ids).toEqual(ids.toSorted((a, b) => b - a));
   await expect(h.db.query("update audit_log set actor = 'nobody'")).rejects.toThrow();
   await expect(h.db.query('delete from audit_log')).rejects.toThrow();
 });

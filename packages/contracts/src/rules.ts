@@ -81,9 +81,23 @@ export const RuleSpec = z
       subject,
     }),
   ])
-  .refine((r) => r.type !== 'metric_threshold' || r.warning !== null || r.critical !== null, {
-    message: 'set a warning or a critical threshold',
-    path: ['warning'],
+  // Contradicting limits would make a rule fire, or stay silent, in a way nobody asked for.
+  .superRefine((r, ctx) => {
+    const reject = (field: string, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [field], message });
+    if (r.type === 'tls_expiry' && r.criticalDays > r.warningDays) {
+      reject('criticalDays', 'the critical limit must not come before the warning');
+    }
+    if (r.type !== 'metric_threshold') return;
+    const first = r.warning ?? r.critical;
+    if (first === null) return reject('warning', 'set a warning or a critical limit');
+    const beyond = (a: number, b: number) => (r.op === 'above' ? a > b : a < b);
+    if (r.warning !== null && r.critical !== null && !beyond(r.critical, r.warning)) {
+      reject('critical', `the critical limit must be ${r.op} the warning limit`);
+    }
+    if (r.clear !== null && beyond(r.clear, first)) {
+      reject('clear', `the recovery limit must not be ${r.op} the first limit`);
+    }
   });
 export type RuleSpec = z.infer<typeof RuleSpec>;
 export type RuleType = RuleSpec['type'];

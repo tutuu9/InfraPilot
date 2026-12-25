@@ -5,13 +5,13 @@ import {
   ActionProposal,
   type CommandResult,
   type CurrentUser,
+  formatValue,
   type UnusedImage,
   verbOf,
 } from '@infrapilot/contracts';
 import { Injectable } from '@nestjs/common';
 import { Commands } from '../agent/commands.js';
 import { describeState } from '../agent/state.js';
-import { formatValue } from '../alerts/conditions.js';
 import { Incidents } from '../alerts/incidents.js';
 import { ServerAccess } from '../auth/access.js';
 import { Passwords } from '../auth/passwords.js';

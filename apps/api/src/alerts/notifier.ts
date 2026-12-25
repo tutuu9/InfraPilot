@@ -1,9 +1,9 @@
-import type { Severity } from '@infrapilot/contracts';
+import { formatDuration, type Severity } from '@infrapilot/contracts';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CONFIG, type Config } from '../common/config.js';
 import { Db } from '../common/db.js';
 import { Jobs } from '../common/jobs.js';
-import { formatDuration, truncate } from '../common/text.js';
+import { truncate } from '../common/text.js';
 import { formatTime } from './conditions.js';
 import type { NotificationKind } from './incidents.js';
 import { SILENCED } from './queries.js';

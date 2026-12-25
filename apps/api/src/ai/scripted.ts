@@ -98,7 +98,11 @@ function incidentReport(context: Context): AiReport {
         why: 'The largest consumer is the first suspect.',
       });
     } else if (alert.type === 'check_failed') {
-      add(`${alert.title}.`, 'low', cite(context, 'alerts', 'checks'));
+      add(
+        `${alert.subject} or something it depends on does not work: ${alert.title}.`,
+        'low',
+        cite(context, 'alerts', 'checks', 'logs'),
+      );
     } else if (alert.type === 'tls_expiry') {
       add(`Certificate renewal did not happen: ${alert.title}.`, 'high', cite(context, 'alerts', 'checks'));
       steps.push({
@@ -142,23 +146,38 @@ function incidentReport(context: Context): AiReport {
   };
 }
 
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
 function overviewReport(context: Context): AiReport {
-  const bad = context.evidence.flatMap((e) =>
-    e.text
-      .split('\n')
-      .filter(
-        (line) => line.startsWith('BAD ') || line.includes('[critical]') || line.includes('would be full'),
-      )
-      .map((line) => ({ line: line.replace(/^BAD /, ''), id: e.id })),
+  const lines = context.evidence.flatMap((e) => e.text.split('\n').map((line) => ({ line, id: e.id })));
+  const isOver = (line: string) => !line.endsWith('still open');
+  const now = lines.filter(
+    ({ line }) =>
+      line.startsWith('BAD ') ||
+      line.includes('would be full') ||
+      (line.includes('[critical]') && !isOver(line)),
   );
+  const past = lines.filter(({ line }) => line.includes('[critical]') && isOver(line));
+  const readable = (line: string) =>
+    line.replace(/^BAD /, '').replace(/^#(\d+) (\S+ \S+) \[critical\] /, 'Incident #$1, $2 UTC: ');
+  let headline = 'No problems found in the collected data';
+  if (now.length > 0) headline = `${count(now.length, 'problem')} right now`;
+  else if (past.length > 0) {
+    headline = `Nothing is wrong now, ${count(past.length, 'critical incident')} in this period`;
+  }
   return {
-    headline:
-      bad.length > 0 ? `${bad.length} findings need attention` : 'No problems found in the collected data',
-    impact: 'See the findings and the linked evidence.',
-    root_cause_summary: bad[0]?.line ?? 'Services, checks and backups look normal.',
+    headline,
+    impact:
+      now.length + past.length > 0
+        ? 'The evidence does not show whether users were affected.'
+        : 'Nothing in the collected data points to an effect on users.',
+    root_cause_summary:
+      now.length > 0
+        ? 'The findings are listed as they were measured, without an explanation.'
+        : 'Services, checks and backups look normal at the moment.',
     confidence: 'medium',
-    hypotheses: bad.slice(0, 4).map(({ line, id }) => ({
-      statement: line,
+    hypotheses: [...now, ...past].slice(0, 4).map(({ line, id }) => ({
+      statement: readable(line),
       confidence: 'medium',
       evidence_ids: [id],
       counter_evidence: null,

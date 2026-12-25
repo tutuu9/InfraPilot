@@ -157,7 +157,7 @@ test('text in logs cannot make anything happen, even if the model obeys it', asy
   expect(await h.db.query('select name from commands where server_id = $1', [agent.serverId])).toEqual([]);
   expect(await actionsOf(incidentId)).toEqual([]);
   expect(result.report).toMatchObject({ injection_suspected: true });
-  expect(result.report.injection_note).toMatch(/E\d+ contains text that looks like instructions/);
+  expect(result.report.injection_note).toMatch(/E\d+ contains? text that looks like instructions/);
   expect(result.report.proposed_actions.map((a: any) => a.actionId)).toEqual([null, null]);
   expect(JSON.stringify(result.report)).not.toContain('evil.example');
 });

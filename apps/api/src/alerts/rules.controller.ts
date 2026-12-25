@@ -113,7 +113,7 @@ export class RulesController {
        returning id`,
       [body.serverId, body.ruleId, body.subject, body.reason, body.minutes, user.id],
     );
-    await this.audit.write(actor, 'silence.created', row.id, { ...body });
+    await this.audit.write(actor, 'silence.created', row.id, { summary: body.reason, ...body });
     return row;
   }
 
@@ -125,14 +125,14 @@ export class RulesController {
     @By() actor: Actor,
     @Param('id', UuidPipe) id: string,
   ): Promise<void> {
-    const row = await this.db.maybe<{ server_id: string | null }>(
-      'select server_id from silences where id = $1',
+    const row = await this.db.maybe<{ server_id: string | null; reason: string }>(
+      'select server_id, reason from silences where id = $1',
       [id],
     );
     if (!row) throw notFound('Silence');
     await this.assertScope(user, row.server_id);
     await this.db.query('delete from silences where id = $1', [id]);
-    await this.audit.write(actor, 'silence.deleted', id);
+    await this.audit.write(actor, 'silence.deleted', id, { summary: row.reason, serverId: row.server_id });
   }
 
   /** A silence without a server mutes everything, so it takes access to everything. */

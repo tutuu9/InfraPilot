@@ -1,6 +1,12 @@
-import type { ActionVerb, BackupStatus, CheckResult, Tick } from '@infrapilot/contracts';
+import {
+  type ActionVerb,
+  type BackupStatus,
+  type CheckResult,
+  formatDuration,
+  type Tick,
+} from '@infrapilot/contracts';
 import type { Queryable } from '../common/db.js';
-import { formatDuration, truncate } from '../common/text.js';
+import { truncate } from '../common/text.js';
 
 /** Turns consecutive snapshots into the current state plus a history of what changed. */
 

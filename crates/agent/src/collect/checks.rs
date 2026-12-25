@@ -92,9 +92,10 @@ async fn http(check: &CheckConfig, client: &reqwest::Client) -> anyhow::Result<F
 
 /// reqwest puts the full URL, including a secret query string, into its errors.
 fn without_url(error: reqwest::Error) -> anyhow::Error {
-    let kind = if error.is_timeout() {
-        "timed out"
-    } else if error.is_connect() {
+    if error.is_timeout() {
+        return anyhow::anyhow!("timed out");
+    }
+    let kind = if error.is_connect() {
         "cannot connect"
     } else {
         "request failed"

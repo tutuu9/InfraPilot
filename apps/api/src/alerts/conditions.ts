@@ -1,14 +1,14 @@
 import {
+  formatDuration,
+  formatValue,
   METRICS,
   type MetricName,
-  type MetricUnit,
   metricDefinition,
   type RuleOf,
   type RuleSpec,
   type Severity,
 } from '@infrapilot/contracts';
 import type { Queryable } from '../common/db.js';
-import { formatDuration } from '../common/text.js';
 
 /** What a rule currently thinks about one subject. */
 export interface Finding {
@@ -30,35 +30,6 @@ export interface ServerContext {
   lastSeenAt: number;
   intervalSeconds: number;
   now: number;
-}
-
-export function formatValue(value: number, unit: MetricUnit): string {
-  const short = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : String(Number(v.toFixed(1))));
-  switch (unit) {
-    case 'percent':
-      return `${short(value)}%`;
-    case 'bytes':
-    case 'bytes_per_second': {
-      const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
-      let size = value;
-      let i = 0;
-      while (Math.abs(size) >= 1024 && i < units.length - 1) {
-        size /= 1024;
-        i += 1;
-      }
-      return `${short(size)} ${units[i]}${unit === 'bytes' ? '' : '/s'}`;
-    }
-    case 'per_second':
-      return `${short(value)}/s`;
-    case 'seconds':
-      return formatDuration(value);
-    case 'ms':
-      return `${short(value)} ms`;
-    case 'days':
-      return `${short(value)} days`;
-    case 'count':
-      return short(value);
-  }
 }
 
 export const formatTime = (ms: number) => `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`;

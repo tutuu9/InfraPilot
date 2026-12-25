@@ -158,6 +158,13 @@ export interface BackupDto {
   checkedAt: string;
 }
 
+/** Everything an agent watches on one server, or on all of them. */
+export interface WatchedDto {
+  services: ServiceDto[];
+  checks: CheckDto[];
+  backups: BackupDto[];
+}
+
 export const MetricsQuery = z.object({
   names: z
     .string()
@@ -433,6 +440,8 @@ export interface AuditDto {
   actor: string;
   action: string;
   target: string;
+  /** The server an entry is about, when there is one. */
+  serverName: string | null;
   ip: string | null;
   data: Record<string, unknown>;
 }

@@ -53,10 +53,11 @@ export class AlertEngine {
       await tx.query('lock table alert_rules in exclusive mode');
       if (await tx.maybe("select 1 from audit_log where action = 'rules.seeded' limit 1")) return;
       for (const rule of DEFAULT_RULES) {
-        await tx.query('insert into alert_rules (name, spec) values ($1, $2)', [
-          rule.name,
-          JSON.stringify(rule.spec),
-        ]);
+        // Inside one transaction now() stands still, and the list is shown in the order of creation.
+        await tx.query(
+          'insert into alert_rules (name, spec, created_at) values ($1, $2, clock_timestamp())',
+          [rule.name, JSON.stringify(rule.spec)],
+        );
       }
       await this.audit.write(SYSTEM, 'rules.seeded', 'alert rules', { count: DEFAULT_RULES.length }, tx);
     });
