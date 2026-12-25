@@ -11,7 +11,14 @@ const name = process.env.NAME ?? role;
 const chaos = new Set();
 const log = (level, msg, extra = {}) =>
   console.log(JSON.stringify({ time: new Date().toISOString(), level, msg, ...extra }));
-const every = (ms, run) => setInterval(() => Promise.resolve().then(run).catch((e) => log('error', e.message)), ms);
+const every = (ms, run) =>
+  setInterval(
+    () =>
+      Promise.resolve()
+        .then(run)
+        .catch((e) => log('error', e.message)),
+    ms,
+  );
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 const ATTACK = [
@@ -119,7 +126,8 @@ const roles = {
       const delay = (chaos.has('slow') ? 1200 : 5) + Math.random() * 30;
       await new Promise((resolve) => setTimeout(resolve, delay));
       let [status, body] = [200, { status: 'ok', service: name }];
-      if (chaos.has('errors')) [status, body] = [503, { status: 'error', reason: 'payment provider timeout' }];
+      if (chaos.has('errors'))
+        [status, body] = [503, { status: 'error', reason: 'payment provider timeout' }];
       else if (process.env.DATABASE_HOST && request.url === '/health' && !(await databaseAnswers())) {
         [status, body] = [503, { status: 'error', reason: 'database is not reachable' }];
       }
