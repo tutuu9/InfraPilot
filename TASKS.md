@@ -67,7 +67,7 @@ Status: `[x]` done and verified, `[ ]` open.
 - [x] CI: Rust, TypeScript, images, end-to-end, scans
 - [x] Production Compose, systemd units
 - [x] README and docs/DEPLOYMENT.md
-- [ ] Pull request
+- [x] Pull request
 
 ## Later
 
