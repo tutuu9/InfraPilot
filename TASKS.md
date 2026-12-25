@@ -69,6 +69,12 @@ Status: `[x]` done and verified, `[ ]` open.
 - [x] README and docs/DEPLOYMENT.md
 - [x] Pull request
 
+## 10. Personal computer
+
+- [x] Launcher that starts the control plane and shows the account
+- [x] Connect, update and remove a server over SSH, with a plan and a confirmation
+- [x] No alerts about containers retired before monitoring or about InfraPilot's own downtime
+
 ## Later
 
 - Second factor (TOTP or WebAuthn) and per-approval WebAuthn signatures

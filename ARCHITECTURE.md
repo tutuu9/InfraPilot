@@ -37,16 +37,17 @@ flowchart LR
   agent -- "HTTPS, outbound only, Ed25519-signed" --> caddy
 ```
 
-| Component                      | Language   | Responsibility                                          | Has access to                                   |
-| ------------------------------ | ---------- | ------------------------------------------------------- | ----------------------------------------------- |
-| `crates/agent`                 | Rust       | Collect, redact, buffer, send; run allowlisted commands | `/proc`, `/sys`, configured files, guard socket |
-| `crates/docker-guard`          | Rust       | The only process that touches `docker.sock`             | `docker.sock`, no network                       |
-| `crates/protocol`              | Rust       | Wire types, canonical strings, signatures               | nothing                                         |
-| `apps/api`                     | TypeScript | HTTP API, ingest, auth, RBAC, audit                     | PostgreSQL, Redis                               |
-| `apps/api` (worker entrypoint) | TypeScript | Alerting, rollups, retention, notifications, AI loop    | PostgreSQL, Redis, Telegram, LLM                |
-| `apps/ai-runner`               | TypeScript | Runs Claude CLI / Codex CLI with every tool disabled    | LLM vendor APIs only                            |
-| `apps/web`                     | TypeScript | Dashboard                                               | `api` over HTTP                                 |
-| `packages/contracts`           | TypeScript | Zod schemas and JSON fixtures shared by both languages  | nothing                                         |
+| Component                      | Language   | Responsibility                                                                        | Has access to                                   |
+| ------------------------------ | ---------- | ------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `crates/agent`                 | Rust       | Collect, redact, buffer, send; run allowlisted commands                               | `/proc`, `/sys`, configured files, guard socket |
+| `crates/docker-guard`          | Rust       | The only process that touches `docker.sock`                                           | `docker.sock`, no network                       |
+| `crates/launcher`              | Rust       | Optional: runs the control plane on a personal computer and connects servers over SSH | The person's Docker and SSH keys                |
+| `crates/protocol`              | Rust       | Wire types, canonical strings, signatures                                             | nothing                                         |
+| `apps/api`                     | TypeScript | HTTP API, ingest, auth, RBAC, audit                                                   | PostgreSQL, Redis                               |
+| `apps/api` (worker entrypoint) | TypeScript | Alerting, rollups, retention, notifications, AI loop                                  | PostgreSQL, Redis, Telegram, LLM                |
+| `apps/ai-runner`               | TypeScript | Runs Claude CLI / Codex CLI with every tool disabled                                  | LLM vendor APIs only                            |
+| `apps/web`                     | TypeScript | Dashboard                                                                             | `api` over HTTP                                 |
+| `packages/contracts`           | TypeScript | Zod schemas and JSON fixtures shared by both languages                                | nothing                                         |
 
 `api` and `worker` are one image with two entrypoints, so they always agree on the schema.
 
@@ -95,6 +96,13 @@ whose response was lost is recognised and skipped. The buffer is bounded by size
 are dropped first and the drop count is reported.
 
 Retries use exponential backoff with full jitter, capped at 60 seconds.
+
+## Launcher
+
+`InfraPilot.exe` is a convenience around the same parts. It starts the Compose project with ports on 127.0.0.1
+only, runs ai-runner with the CLI logins of the person, and keeps one `ssh -R` tunnel per server. The agent sends
+to the server's own loopback address, and the tunnel ends at a Caddy port that serves `/agent/*` and nothing
+else. The control plane itself never gets an SSH key and still never logs in anywhere.
 
 ## Wire protocol
 

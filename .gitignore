@@ -17,3 +17,4 @@ next-env.d.ts
 playwright-report/
 test-results/
 demo/.run/
+/InfraPilot.exe

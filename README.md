@@ -55,6 +55,18 @@ DEMO_AI_AUTO=false pnpm demo:up --no-build
 
 Every analysis then counts against the limits of your own subscription.
 
+## Run it on your own computer
+
+`InfraPilot.exe` starts everything with a double click, shows the address and the account, and connects servers
+you already reach with an SSH key. Build it once in the repository and leave it there:
+
+```powershell
+pnpm install; pnpm build
+cargo build --release -p infrapilot-launcher; copy target\release\InfraPilot.exe .
+```
+
+What it does on a server and where its limits are: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#on-your-own-computer).
+
 ## Run it for real
 
 Follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): the control plane with Docker Compose, then one agent per
@@ -71,7 +83,7 @@ server.
 
 | Path                 | What                                                         |
 | -------------------- | ------------------------------------------------------------ |
-| `crates/`            | agent, docker-guard, wire protocol (Rust)                    |
+| `crates/`            | agent, docker-guard, wire protocol, launcher (Rust)          |
 | `apps/api`           | HTTP API and background worker (NestJS, PostgreSQL, BullMQ)  |
 | `apps/web`           | dashboard (Next.js)                                          |
 | `apps/ai-runner`     | runs Claude CLI and Codex CLI with every tool switched off   |

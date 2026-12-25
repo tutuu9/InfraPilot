@@ -1,0 +1,29 @@
+{
+	admin off
+	auto_https off
+}
+
+http://:80 {
+	encode zstd gzip
+	@api path /api/* /agent/*
+	handle @api {
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+# Reached from the servers through SSH: agents get in, the dashboard and its sign-in do not exist here.
+http://:8081 {
+	handle /agent/* {
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+	handle {
+		respond 404
+	}
+}
