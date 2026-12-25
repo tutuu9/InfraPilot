@@ -72,14 +72,20 @@ jobs:
       - name: Build the images
         uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         with:
-          source: .
-          workdir: demo
+          source: ./demo
           files: compose.yml
           targets: api,web,docker-guard,agent-vps,certs,ai-runner
           load: true
           set: |
-            *.cache-from=type=gha
-            *.cache-to=type=gha,mode=max,ignore-error=true
+            api.cache-from=type=gha,scope=api
+            web.cache-from=type=gha,scope=web
+            agent-vps.cache-from=type=gha,scope=agent
+            docker-guard.cache-from=type=gha,scope=agent
+            ai-runner.cache-from=type=gha,scope=ai-runner
+            api.cache-to=type=gha,scope=api,mode=max,ignore-error=true
+            web.cache-to=type=gha,scope=web,mode=max,ignore-error=true
+            ai-runner.cache-to=type=gha,scope=ai-runner,mode=max,ignore-error=true
+            agent-vps.cache-to=type=gha,scope=agent,mode=max,ignore-error=true
       - name: Vulnerabilities in the images
         run: |
           for image in api web agent docker-guard ai-runner; do
