@@ -1,0 +1,27 @@
+{
+	admin off
+	auto_https off
+}
+
+(app) {
+	encode zstd gzip
+	@api path /api/* /agent/*
+	reverse_proxy @api api:8080
+	reverse_proxy {$WEB_UPSTREAM:web:3000}
+}
+
+# For people on this machine.
+http://:8480 {
+	import app
+}
+
+# For the agents, over TLS with the demo CA.
+https://control.demo {
+	tls /certs/control.pem /certs/control.key
+	handle /agent/* {
+		reverse_proxy api:8080
+	}
+	handle {
+		respond 404
+	}
+}
