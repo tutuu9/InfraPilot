@@ -1,0 +1,61 @@
+# What the InfraPilot agent may see and do on this server. Copy to agent.toml and edit.
+# InfraPilot cannot change this file. Restart the agent after a change: docker compose restart
+
+[server]
+url = "https://pilot.example.com"
+
+[host]
+hostname = "my-server"
+proc_root = "/host/proc"
+os_release = "/host/os-release"
+# Only the numbers of the file system are read, so any path on it will do.
+disks = [{ name = "/", path = "/var/lib/infrapilot" }]
+
+[docker]
+enabled = true
+# Compose projects and containers InfraPilot may see. Nothing else is shown to it.
+projects = []
+containers = []
+
+# Off by default. What a person may approve, per container name or "project/service".
+# Leave databases off this list.
+# [docker.actions]
+# "feloza/api" = ["restart"]
+
+# Allows removing unused images after approval. Volumes are never touched.
+# allow_image_prune = true          (belongs into [docker])
+
+# [[checks]]
+# id = "website"
+# kind = "http"
+# url = "https://example.com/health"
+
+# [[checks]]
+# id = "website-tls"
+# kind = "tls"
+# address = "example.com:443"
+
+# [[checks]]
+# id = "smtp"
+# kind = "tcp"
+# address = "mail.example.com:25"
+# expect_banner = "220"
+
+# Asks PostgreSQL whether it accepts connections. No user or password is needed.
+# [[checks]]
+# id = "database"
+# kind = "postgres"
+# address = "127.0.0.1:5432"
+
+# The newest file that matches must be younger and larger than this.
+# [[backups]]
+# id = "database"
+# pattern = "/host/backups/db-*.dump"
+# max_age_hours = 26
+# min_size_bytes = 1000000
+
+# Secrets, e-mail and IP addresses are removed here, before anything leaves the server.
+# [logs]
+# containers = [{ container = "feloza/api", min_level = "warn" }]
+# files = [{ id = "nginx", path = "/host/logs/nginx/error.log", min_level = "warn" }]
+# redact_extra = ['customer-\d+']

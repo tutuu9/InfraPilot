@@ -50,23 +50,23 @@ Status: `[x]` done and verified, `[ ]` open.
 
 ## 7. Dashboard
 
-- [ ] Sign-in, overview, servers, server detail with charts
-- [ ] Services, incidents, AI report, approvals
-- [ ] Rules, users, audit, enrollment
-- [ ] Responsive layout, light and dark themes
+- [x] Sign-in, overview, servers, server detail with charts
+- [x] Services, incidents, AI report, approvals
+- [x] Rules, users, audit, enrollment
+- [x] Responsive layout, light and dark themes
 
 ## 8. Demo stand
 
-- [ ] Two agents, target services, fake Telegram
-- [ ] Chaos scenarios
-- [ ] End-to-end script
-- [ ] Live runs with Claude CLI and Codex CLI
+- [x] Two agents, target services, fake Telegram
+- [x] Chaos scenarios
+- [x] End-to-end script
+- [x] Live runs with Claude CLI and Codex CLI
 
 ## 9. Delivery
 
-- [ ] CI: Rust, TypeScript, images, end-to-end, scans
-- [ ] Production Compose, systemd units
-- [ ] README and docs/DEPLOYMENT.md
+- [x] CI: Rust, TypeScript, images, end-to-end, scans
+- [x] Production Compose, systemd units
+- [x] README and docs/DEPLOYMENT.md
 - [ ] Pull request
 
 ## Later

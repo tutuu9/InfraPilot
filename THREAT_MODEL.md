@@ -104,7 +104,7 @@ start or stop exactly the containers you allowlisted. Leave databases off that l
 
 | #   | Threat                                     | Control                                                                      |
 | --- | ------------------------------------------ | ---------------------------------------------------------------------------- |
-| T27 | Vulnerable dependency or image             | Lockfiles, `cargo deny`, `pnpm audit`, Trivy, pinned base images             |
+| T27 | Vulnerable dependency or image             | Lockfiles, `cargo deny`, `pnpm audit`, Trivy; no npm in the running images   |
 | T28 | Secret committed to this public repository | gitleaks in CI, `.env` ignored, secrets read from files                      |
 | T29 | Monitoring fails silently                  | Heartbeat alerts, queue health endpoint, optional external dead-man's switch |
 

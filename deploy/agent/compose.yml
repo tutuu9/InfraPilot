@@ -1,0 +1,51 @@
+# The InfraPilot agent on a monitored server. Needs agent.toml next to this file.
+name: infrapilot-agent
+
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  labels: { dev.infrapilot.protected: "true" }
+  logging: { driver: json-file, options: { max-size: 5m, max-file: "2" } }
+
+services:
+  # The only process that sees the Docker socket. It has no network and answers a fixed list of questions.
+  docker-guard:
+    <<: *hardened
+    image: infrapilot-docker-guard:${INFRAPILOT_VERSION:-0.1.0}
+    build: { context: ../.., dockerfile: crates/Dockerfile, target: docker-guard }
+    network_mode: none
+    user: "65533:${DOCKER_GID:?run: echo DOCKER_GID=$(stat -c %g /var/run/docker.sock) > .env}"
+    group_add: ["65532"]
+    environment: { INFRAPILOT_GUARD_GID: "65532" }
+    mem_limit: 64m
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - guard:/run/infrapilot
+      - ./agent.toml:/etc/infrapilot/agent.toml:ro
+
+  agent:
+    <<: *hardened
+    image: infrapilot-agent:${INFRAPILOT_VERSION:-0.1.0}
+    build: { context: ../.., dockerfile: crates/Dockerfile, target: agent }
+    cpus: 0.25
+    mem_limit: 96m
+    volumes:
+      - state:/var/lib/infrapilot
+      - guard:/run/infrapilot
+      - ./agent.toml:/etc/infrapilot/agent.toml:ro
+      - /proc:/host/proc:ro
+      - /etc/os-release:/host/os-release:ro
+      # Mount only what agent.toml mentions, always read-only:
+      # - /srv/backups:/host/backups:ro
+      # - /var/log/nginx:/host/logs/nginx:ro
+      # - /mnt/data:/host/data:ro
+    depends_on:
+      docker-guard: { condition: service_healthy }
+    # To check services that only listen on 127.0.0.1 of the server, uncomment this line.
+    # network_mode: host
+
+volumes:
+  state:
+  guard:

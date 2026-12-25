@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up secrets that the redaction tests must remove"
+paths = ['''^packages/contracts/fixtures/redaction\.json$''']
