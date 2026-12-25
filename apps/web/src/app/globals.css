@@ -1,0 +1,281 @@
+@import "tailwindcss";
+
+/* Series and status colours are the validated chart palette; both themes are chosen, not inverted. */
+:root {
+  color-scheme: light;
+  --page: #f6f7f8;
+  --surface: #ffffff;
+  --raised: #f0f2f4;
+  --line: #e3e5e9;
+  --edge: #858c97;
+  --ink: #16181c;
+  --muted: #5b626d;
+  --accent: #2370cd;
+  --link: #1b64be;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+  --good-ink: #006c10;
+  --warning-ink: #7a4d00;
+  --critical-ink: #b3191b;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0e11;
+    --surface: #16181c;
+    --raised: #20232a;
+    --line: #2b2f37;
+    --edge: #737b87;
+    --ink: #eceef1;
+    --muted: #9ea5af;
+    --link: #6aabf1;
+    --good-ink: #53c556;
+    --warning-ink: #fbb315;
+    --critical-ink: #f58586;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0e11;
+  --surface: #16181c;
+  --raised: #20232a;
+  --line: #2b2f37;
+  --edge: #737b87;
+  --ink: #eceef1;
+  --muted: #9ea5af;
+  --link: #6aabf1;
+  --good-ink: #53c556;
+  --warning-ink: #fbb315;
+  --critical-ink: #f58586;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-white: #ffffff;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-link: var(--link);
+  --color-good: var(--good);
+  --color-warning: var(--warning);
+  --color-critical: var(--critical);
+  --color-good-ink: var(--good-ink);
+  --color-warning-ink: var(--warning-ink);
+  --color-critical-ink: var(--critical-ink);
+}
+
+@layer base {
+  html {
+    background: var(--page);
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.5);
+  }
+}
+
+@layer components {
+  .control {
+    width: 100%;
+    min-height: 2.5rem;
+    border: 1px solid var(--edge);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    padding: 0.375rem 0.75rem;
+    /* Below 16px iOS zooms into the field. */
+    font-size: 1rem;
+  }
+  .control:disabled {
+    opacity: 0.6;
+  }
+  .control[aria-invalid="true"] {
+    border-color: var(--critical);
+  }
+  /* A row that scrolls sideways when it does not fit; the cut-off text shows that there is more. */
+  .strip {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .grid-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+  .grid-table th {
+    padding: 0.5rem 1rem;
+    font-weight: 500;
+    font-size: 0.8125rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .grid-table td {
+    padding: 0.625rem 1rem;
+    border-top: 1px solid var(--line);
+    vertical-align: top;
+  }
+  .grid-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 48rem) {
+  .control {
+    min-height: 2.25rem;
+    font-size: 0.875rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* uPlot: only what the charts need from its own stylesheet. */
+.uplot,
+.uplot * {
+  box-sizing: border-box;
+}
+.u-wrap {
+  position: relative;
+  user-select: none;
+}
+.u-over,
+.u-under,
+.u-axis,
+.u-select,
+.u-cursor-x,
+.u-cursor-y,
+.u-cursor-pt {
+  position: absolute;
+}
+.u-under {
+  overflow: hidden;
+}
+.uplot canvas {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.u-select {
+  background: color-mix(in oklab, var(--link) 18%, transparent);
+  pointer-events: none;
+}
+.u-cursor-x,
+.u-cursor-y,
+.u-cursor-pt {
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.u-cursor-x {
+  height: 100%;
+  border-right: 1px solid var(--edge);
+}
+.u-cursor-pt {
+  border-radius: 50%;
+  border: 0 solid;
+  background-clip: padding-box !important;
+}
+.u-off {
+  display: none;
+}
+
+/* On a phone a table row becomes a small block, each value with its column name in front. */
+@media (max-width: 47.99rem) {
+  .stack-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr,
+  .stack-table td {
+    display: block;
+  }
+  .stack-table tr {
+    border-top: 1px solid var(--line);
+    padding: 0.75rem 1rem;
+  }
+  .edgeless .stack-table tbody tr:first-child {
+    border-top: 0;
+  }
+  .stack-table td {
+    border: 0;
+    padding: 0.125rem 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .stack-table td[data-label] {
+    display: flex;
+    gap: 0.75rem;
+  }
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 6.5rem;
+    color: var(--muted);
+  }
+  .stack-table td:empty {
+    display: none;
+  }
+}

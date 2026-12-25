@@ -1,0 +1,20 @@
+# The second demo server: an agent without Docker access and without actions. Used to lose its connection.
+[server]
+url = "https://control.demo"
+ca_file = "/certs/ca.pem"
+
+[agent]
+interval_seconds = 5
+
+[host]
+hostname = "demo-edge"
+proc_root = "/host/proc"
+os_release = "/host/os-release"
+disks = [{ name = "/", path = "/var/lib/infrapilot" }]
+
+[[checks]]
+id = "affine-from-outside"
+kind = "http"
+url = "http://demo-affine:8000/health"
+interval_seconds = 10
+timeout_seconds = 3

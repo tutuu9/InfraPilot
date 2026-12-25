@@ -1,0 +1,297 @@
+# The complete product plus two monitored "servers" with artificial incidents. Everything stays on this
+# machine; only the dashboard (8480) and the pretend Telegram (8481) are published, on 127.0.0.1.
+name: infrapilot-demo
+
+x-node: &node
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-target: &target
+  <<: *node
+  build: { context: target }
+  image: infrapilot-demo-target
+  networks: [apps]
+  cpus: 0.3
+  mem_limit: 128m
+  user: "1000:1000"
+
+x-control: &control
+  <<: *node
+  image: infrapilot-api:dev
+  build: { context: .., dockerfile: apps/api/Dockerfile }
+  env_file: [{ path: .run/control.env, required: false }]
+  environment: &control-env
+    DATABASE_URL: postgres://infrapilot@postgres:5432/infrapilot
+    REDIS_URL: redis://redis:6379
+    PUBLIC_URL: http://localhost:8480
+    TRUST_PROXY: "true"
+    TELEGRAM_BOT_TOKEN: demo
+    TELEGRAM_CHAT_ID: "1"
+    TELEGRAM_API_URL: http://telegram:8081
+    NOTIFY_GROUP_WAIT_SECONDS: "10"
+    AI_PROVIDERS: ${DEMO_AI_PROVIDERS:-scripted}
+    AI_RUNNER_URL: ${DEMO_AI_RUNNER_URL:-http://ai-runner:8090}
+    AI_CLAUDE_MODEL: ${DEMO_CLAUDE_MODEL:-claude-opus-5-6}
+    AI_LOCAL_URL: ${DEMO_AI_LOCAL_URL:-}
+    AI_DAILY_LIMIT: ${DEMO_AI_DAILY_LIMIT:-200}
+    AI_AUTO_INVESTIGATE: ${DEMO_AI_AUTO:-true}
+  labels: { dev.infrapilot.protected: "true" }
+  extra_hosts: ["host.docker.internal:host-gateway"]
+
+services:
+  certs:
+    <<: *target
+    restart: "no"
+    user: "0:0"
+    command: ["sh", "certs.sh"]
+    volumes: [certs:/certs]
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    env_file: [{ path: .run/postgres.env, required: false }]
+    environment: { POSTGRES_USER: infrapilot, POSTGRES_DB: infrapilot }
+    volumes: [postgres:/var/lib/postgresql/data]
+    networks: [control]
+    cpus: 1
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U infrapilot -h 127.0.0.1"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redis:/data]
+    networks: [control]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  api:
+    <<: *control
+    container_name: demo-api
+    networks: [control, edge]
+    cpus: 1
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  worker:
+    <<: *control
+    container_name: demo-worker
+    command: ["node", "dist/worker.js"]
+    networks: [control, egress]
+    cpus: 1
+    depends_on:
+      api: { condition: service_healthy }
+
+  web:
+    <<: *node
+    image: infrapilot-web:dev
+    build: { context: .., dockerfile: apps/web/Dockerfile }
+    container_name: demo-web
+    networks: [control]
+    cpus: 1
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    container_name: demo-caddy
+    # Set DEMO_WEB_UPSTREAM=host.docker.internal:3300 to work on the dashboard with "next dev".
+    environment: { WEB_UPSTREAM: "${DEMO_WEB_UPSTREAM:-web:3000}" }
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certs:/certs:ro
+    ports: ["127.0.0.1:8480:8480"]
+    networks:
+      control:
+      egress:
+      edge: { aliases: [control.demo] }
+    depends_on:
+      certs: { condition: service_completed_successfully }
+      api: { condition: service_healthy }
+
+  telegram:
+    <<: *node
+    image: infrapilot-demo-target
+    container_name: demo-telegram
+    command: ["node", "/telegram/server.mjs"]
+    volumes: ["./telegram:/telegram:ro"]
+    ports: ["127.0.0.1:8481:8081"]
+    networks: [control, egress]
+    depends_on: { certs: { condition: service_completed_successfully } }
+
+  # Only with "--profile ai": real models through Claude CLI and Codex CLI.
+  ai-runner:
+    <<: *node
+    profiles: [ai]
+    image: infrapilot-ai-runner:dev
+    build: { context: .., dockerfile: apps/ai-runner/Dockerfile }
+    container_name: demo-ai-runner
+    env_file: [{ path: .run/runner.env, required: false }]
+    networks: [control, egress]
+    volumes: [claude-login:/home/node/.claude, codex-login:/home/node/.codex]
+    cpus: 2
+
+  # --- the monitored services -----------------------------------------------------------------------
+  feloza-db:
+    image: postgres:17-alpine
+    container_name: demo-feloza-db
+    restart: unless-stopped
+    env_file: [{ path: .run/postgres.env, required: false }]
+    networks: [apps]
+    cpus: 0.3
+    mem_limit: 192m
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
+      interval: 5s
+
+  feloza-api:
+    <<: *target
+    container_name: demo-feloza-api
+    environment:
+      ROLE: web
+      NAME: feloza-api
+      DATABASE_HOST: demo-feloza-db
+      CHAOS: errors,slow,cpu,memory,flood,injection,disk
+    volumes: [uploads:/data]
+    depends_on:
+      uploads-owner: { condition: service_completed_successfully }
+
+  affine:
+    <<: *target
+    container_name: demo-affine
+    environment: { ROLE: web, NAME: affine, CHAOS: "errors,slow" }
+
+  stalwart:
+    <<: *target
+    container_name: demo-stalwart
+    environment: { ROLE: mail, NAME: stalwart, CHAOS: tls-expiring }
+    volumes: [certs:/certs:ro]
+    depends_on:
+      certs: { condition: service_completed_successfully }
+
+  backup:
+    <<: *target
+    container_name: demo-backup
+    environment: { ROLE: backup, CHAOS: backup-stopped }
+    volumes: [backups:/backups]
+    depends_on:
+      uploads-owner: { condition: service_completed_successfully }
+
+  visitors:
+    <<: *target
+    container_name: demo-visitors
+    environment:
+      ROLE: visitors
+      TARGETS: http://demo-feloza-api:8000,http://demo-affine:8000
+
+  uploads-owner:
+    <<: *target
+    restart: "no"
+    user: "0:0"
+    cap_add: [CHOWN]
+    command: ["sh", "-c", "chown 1000:1000 /data /backups"]
+    volumes: [uploads:/data, backups:/backups]
+
+  # --- the monitored servers ------------------------------------------------------------------------
+  docker-guard:
+    image: infrapilot-docker-guard:dev
+    build: { context: .., dockerfile: crates/Dockerfile, target: docker-guard }
+    container_name: demo-docker-guard
+    restart: unless-stopped
+    profiles: [agents]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Group 0 owns docker.sock in Docker Desktop; on a Linux server it is the "docker" group.
+    user: "65533:${DOCKER_GID:-0}"
+    group_add: ["65532"]
+    environment: { INFRAPILOT_GUARD_GID: "65532" }
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - guard:/run/infrapilot
+      - ./agent-vps.toml:/etc/infrapilot/agent.toml:ro
+    labels: { dev.infrapilot.protected: "true" }
+
+  agent-vps: &agent
+    image: infrapilot-agent:dev
+    build: { context: .., dockerfile: crates/Dockerfile, target: agent }
+    container_name: demo-agent-vps
+    restart: unless-stopped
+    profiles: [agents]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 0.25
+    mem_limit: 64m
+    environment: { INFRAPILOT_ENROLL_TOKEN_FILE: /run/enroll/vps.token }
+    networks: [apps, edge]
+    volumes:
+      - state-vps:/var/lib/infrapilot
+      - guard:/run/infrapilot
+      - ./agent-vps.toml:/etc/infrapilot/agent.toml:ro
+      - ./.run/tokens:/run/enroll:ro
+      - certs:/certs:ro
+      - /proc:/host/proc:ro
+      - /etc/os-release:/host/os-release:ro
+      - uploads:/host/uploads:ro
+      - backups:/host/backups:ro
+    depends_on:
+      docker-guard: { condition: service_healthy }
+      stalwart: { condition: service_started }
+    labels: { dev.infrapilot.protected: "true" }
+
+  agent-edge:
+    <<: *agent
+    container_name: demo-agent-edge
+    environment: { INFRAPILOT_ENROLL_TOKEN_FILE: /run/enroll/edge.token }
+    volumes:
+      - state-edge:/var/lib/infrapilot
+      - ./agent-edge.toml:/etc/infrapilot/agent.toml:ro
+      - ./.run/tokens:/run/enroll:ro
+      - certs:/certs:ro
+      - /proc:/host/proc:ro
+      - /etc/os-release:/host/os-release:ro
+    depends_on:
+      caddy: { condition: service_started }
+
+networks:
+  control: { internal: true }
+  edge: { internal: true }
+  apps: { internal: true }
+  # The worker needs a way out for Telegram and the models; the published ports need a normal network.
+  egress: {}
+
+volumes:
+  postgres:
+  redis:
+  certs:
+  guard:
+  state-vps:
+  state-edge:
+  backups:
+  claude-login:
+  codex-login:
+  uploads:
+    driver_opts: { type: tmpfs, device: tmpfs, o: "size=64m,mode=1777" }

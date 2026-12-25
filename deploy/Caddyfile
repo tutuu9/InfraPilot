@@ -1,0 +1,23 @@
+{
+	admin off
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+		trusted_proxies_strict
+	}
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+
+	@api path /api/* /agent/*
+	handle @api {
+		reverse_proxy api:8080 {
+			# One address, worked out by Caddy. Whatever a client puts into this header is dropped.
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

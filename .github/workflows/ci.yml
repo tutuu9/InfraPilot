@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Actions are pinned by commit, tools by version.
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: rustup toolchain install 1.97.1 --profile minimal --component rustfmt,clippy && rustup default 1.97.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with: { command: check }
+
+  typescript:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm --filter @infrapilot/contracts build
+      - run: pnpm typecheck
+      # Real PostgreSQL and Redis; Telegram and the language models are local stubs.
+      - run: pnpm test:deps
+      - run: pnpm test
+      - run: pnpm audit --prod --audit-level high
+
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Secrets in the whole history
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --no-banner .
+      - name: Workflow syntax
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12
+
+  # The whole product: images, two agents, every artificial incident. No language model is called here:
+  # reports come from the built-in rules ("scripted" provider).
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the images
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: ./demo
+          files: compose.yml
+          targets: api,web,docker-guard,agent-vps,certs,ai-runner
+          load: true
+          set: |
+            api.cache-from=type=gha,scope=api
+            web.cache-from=type=gha,scope=web
+            agent-vps.cache-from=type=gha,scope=agent
+            docker-guard.cache-from=type=gha,scope=agent
+            ai-runner.cache-from=type=gha,scope=ai-runner
+            api.cache-to=type=gha,scope=api,mode=max,ignore-error=true
+            web.cache-to=type=gha,scope=web,mode=max,ignore-error=true
+            ai-runner.cache-to=type=gha,scope=ai-runner,mode=max,ignore-error=true
+            agent-vps.cache-to=type=gha,scope=agent,mode=max,ignore-error=true
+      - name: Vulnerabilities in the images
+        run: |
+          for image in api web agent docker-guard ai-runner; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy:/root/.cache \
+              aquasec/trivy:0.77.0 image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+              --exit-code 1 --no-progress "infrapilot-$image:dev"
+          done
+      - run: node demo/cli.mjs up --no-build
+      - run: node demo/e2e.mjs
+      - name: Logs
+        if: failure()
+        run: docker compose -f demo/compose.yml --profile agents logs --no-color --tail 200

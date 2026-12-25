@@ -1,0 +1,164 @@
+# InfraPilot control plane. Read docs/DEPLOYMENT.md first, then run ./setup.sh next to this file.
+name: infrapilot
+
+x-hardened: &hardened
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  # docker-guard refuses every action on containers with this label.
+  labels: { dev.infrapilot.protected: "true" }
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+x-control: &control
+  <<: *hardened
+  image: infrapilot-api:${INFRAPILOT_VERSION:-0.1.0}
+  build: { context: .., dockerfile: apps/api/Dockerfile }
+  env_file: [.env]
+  environment:
+    DATABASE_URL: postgres://infrapilot@postgres:5432/infrapilot
+    DATABASE_PASSWORD_FILE: /run/secrets/database_password
+    REDIS_URL: redis://redis:6379
+    TRUST_PROXY: "true"
+    COMMAND_KEY_FILE: /run/secrets/command_key
+    OWNER_PASSWORD_FILE: /run/secrets/owner_password
+    TELEGRAM_BOT_TOKEN_FILE: /run/secrets/telegram_bot_token
+    AI_RUNNER_URL: http://ai-runner:8090
+    AI_RUNNER_TOKEN_FILE: /run/secrets/runner_token
+    AI_LOCAL_API_KEY_FILE: /run/secrets/local_api_key
+  secrets: [database_password, command_key, owner_password, telegram_bot_token, runner_token, local_api_key]
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    ports: ["${HTTP_BIND:-80}:80", "${HTTPS_BIND:-443}:443"]
+    networks: [public, front]
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_started }
+    labels: { dev.infrapilot.protected: "true" }
+
+  web:
+    <<: *hardened
+    image: infrapilot-web:${INFRAPILOT_VERSION:-0.1.0}
+    build: { context: .., dockerfile: apps/web/Dockerfile }
+    networks: [front]
+    mem_limit: 384m
+
+  api:
+    <<: *control
+    networks: [front, data]
+    mem_limit: 512m
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
+
+  worker:
+    <<: *control
+    command: ["node", "dist/worker.js"]
+    # The way out for Telegram and the models. Nothing listens in this container.
+    networks: [data, outbound]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    mem_limit: 512m
+    depends_on:
+      api: { condition: service_healthy }
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: infrapilot
+      POSTGRES_DB: infrapilot
+      POSTGRES_PASSWORD_FILE: /run/secrets/database_password
+    secrets: [database_password]
+    volumes: [postgres:/var/lib/postgresql/data]
+    networks: [data]
+    security_opt: ["no-new-privileges:true"]
+    shm_size: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U infrapilot -h 127.0.0.1"]
+      interval: 10s
+      retries: 10
+      start_period: 60s
+      start_interval: 2s
+    labels: { dev.infrapilot.protected: "true" }
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redis:/data]
+    networks: [data]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 10
+      start_period: 30s
+      start_interval: 2s
+    labels: { dev.infrapilot.protected: "true" }
+
+  # Claude CLI and Codex CLI. Only with COMPOSE_PROFILES=ai in .env.
+  ai-runner:
+    <<: *hardened
+    profiles: [ai]
+    image: infrapilot-ai-runner:${INFRAPILOT_VERSION:-0.1.0}
+    build: { context: .., dockerfile: apps/ai-runner/Dockerfile }
+    environment: { RUNNER_TOKEN_FILE: /run/secrets/runner_token }
+    # Optional API keys instead of a login; see secrets/README.md.
+    env_file: [{ path: secrets/ai.env, required: false }]
+    secrets: [runner_token]
+    volumes: [claude-login:/home/node/.claude, codex-login:/home/node/.codex]
+    # No route to the database, to Redis or to the API.
+    networks: [outbound]
+    mem_limit: 1g
+
+networks:
+  public: {}
+  outbound: {}
+  front: { internal: true }
+  data: { internal: true }
+
+volumes:
+  postgres:
+  redis:
+  caddy-data:
+  caddy-config:
+  claude-login:
+  codex-login:
+
+secrets:
+  database_password: { file: secrets/database_password }
+  command_key: { file: secrets/command_key }
+  owner_password: { file: secrets/owner_password }
+  telegram_bot_token: { file: secrets/telegram_bot_token }
+  runner_token: { file: secrets/runner_token }
+  local_api_key: { file: secrets/local_api_key }

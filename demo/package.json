@@ -1,0 +1,12 @@
+{
+  "name": "@infrapilot/demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "up": "node cli.mjs up",
+    "down": "node cli.mjs down",
+    "chaos": "node cli.mjs chaos",
+    "e2e": "node e2e.mjs"
+  }
+}

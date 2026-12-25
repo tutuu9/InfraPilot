@@ -1,0 +1,85 @@
+# The first demo server: containers behind docker-guard, checks, logs, a backup and allowed actions.
+[server]
+url = "https://control.demo"
+ca_file = "/certs/ca.pem"
+
+[agent]
+interval_seconds = 5
+
+[host]
+hostname = "demo-vps"
+proc_root = "/host/proc"
+os_release = "/host/os-release"
+disks = [
+  { name = "/", path = "/var/lib/infrapilot" },
+  { name = "/srv/uploads", path = "/host/uploads" },
+]
+
+[docker]
+enabled = true
+containers = ["demo-feloza-api", "demo-feloza-db", "demo-affine", "demo-stalwart"]
+
+[docker.actions]
+"demo-feloza-api" = ["restart", "start", "stop"]
+"demo-affine" = ["restart", "start"]
+
+[[checks]]
+id = "feloza-api"
+kind = "http"
+service = "demo-feloza-api"
+url = "http://demo-feloza-api:8000/health"
+expect_body = "ok"
+interval_seconds = 10
+timeout_seconds = 3
+
+[[checks]]
+id = "affine"
+kind = "http"
+service = "demo-affine"
+url = "http://demo-affine:8000/health"
+interval_seconds = 10
+timeout_seconds = 3
+
+[[checks]]
+id = "feloza-db"
+kind = "postgres"
+service = "demo-feloza-db"
+address = "demo-feloza-db:5432"
+interval_seconds = 10
+timeout_seconds = 3
+
+[[checks]]
+id = "stalwart-smtp"
+kind = "tcp"
+service = "demo-stalwart"
+address = "demo-stalwart:2525"
+expect_banner = "220"
+interval_seconds = 10
+timeout_seconds = 3
+
+[[checks]]
+id = "stalwart-tls"
+kind = "tls"
+service = "demo-stalwart"
+address = "demo-stalwart:9993"
+server_name = "mail.demo"
+ca_file = "/certs/ca.pem"
+interval_seconds = 10
+timeout_seconds = 3
+
+[[backups]]
+id = "feloza-db"
+pattern = "/host/backups/feloza-*.dump"
+max_age_hours = 26
+min_size_bytes = 1000000
+
+[logs]
+containers = [
+  { container = "demo-feloza-api", min_level = "warn" },
+  { container = "demo-affine", min_level = "warn" },
+  { container = "demo-stalwart", min_level = "warn" },
+  { container = "demo-feloza-db", min_level = "warn" },
+]
+
+[diagnostics]
+directories = [{ id = "uploads", path = "/host/uploads" }]

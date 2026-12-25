@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.next
+**/*.tsbuildinfo
+target
+.git
+.github
+.claude
+**/.env
+**/.env.*
+**/secrets
+demo/.run
+docs
+*.md

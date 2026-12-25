@@ -1,0 +1,40 @@
+# The only process that may open the Docker socket. It has no network.
+[Unit]
+Description=InfraPilot docker-guard
+Requires=docker.socket
+After=docker.socket
+Before=infrapilot-agent.service
+
+[Service]
+ExecStart=/usr/local/bin/infrapilot-docker-guard
+Environment=INFRAPILOT_GUARD_GID=65532
+User=infrapilot-guard
+Group=docker
+# The group of the agent, so that the socket can be handed to it.
+SupplementaryGroups=infrapilot
+RuntimeDirectory=infrapilot
+RuntimeDirectoryMode=0755
+Restart=always
+RestartSec=5
+MemoryMax=64M
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0007
+
+[Install]
+WantedBy=multi-user.target
