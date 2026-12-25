@@ -3,7 +3,9 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { AlertEngine } from '../src/alerts/engine.js';
+import { Incidents } from '../src/alerts/incidents.js';
 import { Notifier } from '../src/alerts/notifier.js';
+import { Audit } from '../src/common/audit.js';
 import { Housekeeping } from '../src/system/housekeeping.js';
 import { Processors } from '../src/system/processors.js';
 import { WorkerModule } from '../src/worker.module.js';
@@ -177,6 +179,31 @@ describe('state machine', () => {
   });
 });
 
+test('a container that was switched off long before monitoring began is not an outage', async () => {
+  await rules(SERVICE);
+  const agent = await h.addAgent();
+  const stopped = (name: string, hoursAgo: number) =>
+    container(name, {
+      state: 'exited',
+      exitCode: 0,
+      longRunning: true,
+      finishedAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
+    });
+  await agent.ingest({ containers: [stopped('retired', 24 * 50), stopped('broken', 2)] });
+  const { fired } = await evaluate(agent);
+  expect(fired).toHaveLength(1);
+  const { body } = await h.owner('GET', `/api/alerts?state=all&serverId=${agent.serverId}`);
+  expect(body.map((a: { subject: string }) => a.subject)).toEqual(['broken']);
+  // The summary names the time it stopped, not the time InfraPilot first saw it.
+  const hour = new Date(Date.now() - 2 * 3_600_000).toISOString().slice(0, 13).replace('T', ' ');
+  expect(body[0].summary).toContain(`since ${hour}`);
+
+  // Once it has run while being watched, stopping it counts.
+  await agent.ingest({ ts: Date.now() + 1000, containers: [container('retired'), stopped('broken', 2)] });
+  await agent.ingest({ ts: Date.now() + 2000, containers: [stopped('retired', 0), stopped('broken', 2)] });
+  expect((await evaluate(agent)).fired).toHaveLength(1);
+});
+
 describe('rule types', () => {
   test('silence of an agent is noticed and its return resolves the incident', async () => {
     await rules({ type: 'heartbeat', severity: 'critical', missingSeconds: 60 });
@@ -193,6 +220,26 @@ describe('rule types', () => {
     await engine.sweepHeartbeats();
     expect(await incidents(agent)).toMatchObject([{ status: 'resolved' }]);
     expect((await h.owner('GET', `/api/servers/${agent.serverId}`)).body.status).toBe('online');
+  });
+
+  test('the time InfraPilot itself was down is not taken for silence', async () => {
+    await rules({ type: 'heartbeat', severity: 'critical', missingSeconds: 60 });
+    const agent = await h.addAgent();
+    await agent.ingest(cpu(1));
+    await h.db.query("update servers set last_seen_at = now() - interval '8 hours' where id = $1", [
+      agent.serverId,
+    ]);
+    const engine = new AlertEngine(h.db, worker.get(Audit), worker.get(Incidents));
+    await engine.sweepHeartbeats();
+    await engine.sweepHeartbeats(Date.now() + 110_000);
+    expect(await incidents(agent)).toHaveLength(0);
+    expect((await h.owner('GET', `/api/servers/${agent.serverId}`)).body.status).toBe('online');
+    // A server that does not come back is reported after all.
+    await engine.sweepHeartbeats(Date.now() + 130_000);
+    expect(await incidents(agent)).toMatchObject([{ status: 'open' }]);
+    // The next start of InfraPilot does not close an alert about a server that is still silent.
+    await new AlertEngine(h.db, worker.get(Audit), worker.get(Incidents)).sweepHeartbeats();
+    expect(await incidents(agent)).toMatchObject([{ status: 'open' }]);
   });
 
   test('an agent with a long interval is given three intervals', async () => {
@@ -250,11 +297,11 @@ describe('rule types', () => {
       await h.owner('GET', `/api/incidents/${list.find((i: any) => i.category === 'maintenance').id}`)
     ).body;
     expect(alerts.map((a: any) => a.title)).toEqual([
-      'Certificate of mail expires in 5d 2h',
       'Backup pg is 1d 6h old',
+      'Certificate of mail expires in 5d 2h',
     ]);
-    expect(alerts[0].summary).toContain(new Date(notAfter).toISOString().slice(0, 16).replace('T', ' '));
-    expect(alerts[1].summary).toContain(new Date(lastAt).toISOString().slice(0, 16).replace('T', ' '));
+    expect(alerts[1].summary).toContain(new Date(notAfter).toISOString().slice(0, 16).replace('T', ' '));
+    expect(alerts[0].summary).toContain(new Date(lastAt).toISOString().slice(0, 16).replace('T', ' '));
   });
 
   test('an anomaly is judged against the last day of the same series', async () => {

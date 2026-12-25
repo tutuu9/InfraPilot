@@ -100,6 +100,16 @@ subscriptions are governed by the vendor's consumer terms and by your account's 
 **Residual:** if actions are enabled, whoever controls the control plane _and_ its signing key can restart,
 start or stop exactly the containers you allowlisted. Leave databases off that list.
 
+### The launcher on a personal computer
+
+| #   | Threat                                           | Control                                                                                                                    | Verified by    |
+| --- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| T30 | The control plane gains SSH access to servers    | Only the launcher calls `ssh`, as the person who runs it; keys never enter a container or the database                     | design         |
+| T31 | A typed or remote value turns into a command     | Targets are checked against a character list; answers from the server are data, quoted for TOML or matched to known values | launcher tests |
+| T32 | A local user of the server reaches the dashboard | The tunnel ends at a port that serves `/agent/` only                                                                       | manual test    |
+
+**Residual:** the launcher can do on a server whatever your SSH account can. It shows its plan and asks first.
+
 ### Platform
 
 | #   | Threat                                     | Control                                                                      |

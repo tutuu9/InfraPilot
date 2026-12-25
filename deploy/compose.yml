@@ -25,7 +25,7 @@ x-control: &control
     COMMAND_KEY_FILE: /run/secrets/command_key
     OWNER_PASSWORD_FILE: /run/secrets/owner_password
     TELEGRAM_BOT_TOKEN_FILE: /run/secrets/telegram_bot_token
-    AI_RUNNER_URL: http://ai-runner:8090
+    AI_RUNNER_URL: ${AI_RUNNER_URL:-http://ai-runner:8090}
     AI_RUNNER_TOKEN_FILE: /run/secrets/runner_token
     AI_LOCAL_API_KEY_FILE: /run/secrets/local_api_key
   secrets: [database_password, command_key, owner_password, telegram_bot_token, runner_token, local_api_key]

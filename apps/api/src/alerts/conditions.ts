@@ -29,8 +29,13 @@ export interface ServerContext {
   name: string;
   lastSeenAt: number;
   intervalSeconds: number;
+  /** When this process began to watch. */
+  watchingSince: number;
   now: number;
 }
+
+/** Agents retry after up to a minute, so that long passes before one can be heard again. */
+export const RETURN_SECONDS = 60;
 
 export const formatTime = (ms: number) => `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 
@@ -65,12 +70,14 @@ export const missingAfterSeconds = (configured: number, intervalSeconds: number)
   Math.max(configured, intervalSeconds * 3);
 
 function heartbeat(spec: RuleOf<'heartbeat'>, server: ServerContext): Finding {
-  const silent = (server.now - server.lastSeenAt) / 1000;
-  const missing = silent > missingAfterSeconds(spec.missingSeconds, server.intervalSeconds);
+  const limit = missingAfterSeconds(spec.missingSeconds, server.intervalSeconds) * 1000;
+  // While InfraPilot itself was down nobody could be heard. That is not the server's silence.
+  const heard = server.lastSeenAt >= server.watchingSince;
+  const silentFrom = heard ? server.lastSeenAt : server.watchingSince + RETURN_SECONDS * 1000;
   return {
     subject: '',
-    breach: missing ? spec.severity : null,
-    recovered: !missing,
+    breach: server.now - silentFrom > limit ? spec.severity : null,
+    recovered: server.now - server.lastSeenAt <= limit,
     since: server.lastSeenAt,
     title: `${server.name} stopped reporting`,
     summary: `No data since ${formatTime(server.lastSeenAt)}. The server, its network or the agent is down.`,
@@ -174,8 +181,13 @@ async function serviceState(
     exit_code: number | null;
     oom_killed: boolean;
     since: Date;
+    retired: boolean;
   }>(
-    `select kind, name, state, health, healthy, exit_code, oom_killed, since from services
+    // Stopped long before anyone asked for monitoring: switched off on purpose, not an outage.
+    `select kind, name, state, health, healthy, exit_code, oom_killed, since,
+            state = 'exited' and since < (select created_at from servers where id = $1) - interval '1 day'
+              as retired
+     from services
      where server_id = $1 and ($2::text is null or name = $2)`,
     [server.id, spec.subject ?? null],
   );
@@ -186,10 +198,11 @@ async function serviceState(
         : row.exit_code === null
           ? row.state
           : `${row.state}, exit code ${row.exit_code}`;
+    const fine = row.healthy || row.retired;
     return {
       subject: row.name,
-      breach: row.healthy ? null : spec.severity,
-      recovered: row.healthy,
+      breach: fine ? null : spec.severity,
+      recovered: fine,
       since: row.since.getTime(),
       title: `${row.name} is ${state}`,
       summary: `The ${row.kind} is in state "${state}" since ${formatTime(row.since.getTime())}.${row.oom_killed ? ' It was killed because it ran out of memory.' : ''}`,

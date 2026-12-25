@@ -197,6 +197,27 @@ sudo systemctl enable --now infrapilot-docker-guard infrapilot-agent
 
 Leave out docker-guard when `docker.enabled` is false.
 
+## On your own computer
+
+`InfraPilot.exe` runs the control plane in Docker Desktop. It keeps settings, secrets and the list of servers in
+`.infrapilot` in your home folder. The account and its generated password are shown in its window.
+
+**Connect a server over SSH** uses the `ssh` of the system with your own keys. It never asks for or stores an SSH
+password and refuses servers whose host key you have not accepted before: run `ssh user@host` once. It first
+only looks, then lists what will happen and waits for a yes. After that it
+
+- loads the two images over SSH and writes `~/infrapilot-agent` on the server,
+- registers and starts the agent, with actions switched off,
+- keeps an SSH tunnel open. The agent sends its data through it to `127.0.0.1:18470` on the server. Only the
+  paths for agents can be reached there, not the dashboard. No port opens to the internet.
+
+The account on the server must be able to use Docker, directly or through `sudo` without a password. The SSH
+server must allow TCP forwarding, which is the default.
+
+**Watching stops when the program is closed or the computer sleeps.** Agents then keep their data for up to seven
+days and send it later, but nobody gets an alert in the meantime. For alerts around the clock, run the control
+plane on a server that is always on.
+
 ## 3. Check that it works
 
 1. The server is **Online** and shows charts within a minute.
