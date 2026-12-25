@@ -9,7 +9,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { FRESH_MS } from '../agent/ingest.js';
 import { Audit, SYSTEM } from '../common/audit.js';
 import { Db, type Queryable } from '../common/db.js';
-import { evaluateRule, type Finding, missingAfterSeconds, type ServerContext } from './conditions.js';
+import {
+  evaluateRule,
+  type Finding,
+  missingAfterSeconds,
+  RETURN_SECONDS,
+  type ServerContext,
+} from './conditions.js';
 import { type AlertRow, Incidents } from './incidents.js';
 
 interface RuleRow {
@@ -40,6 +46,7 @@ const RULE_OFF = 'Its rule was changed, disabled or deleted.';
 @Injectable()
 export class AlertEngine {
   private readonly logger = new Logger('alerts');
+  private readonly watchingSince = Date.now();
 
   constructor(
     private readonly db: Db,
@@ -68,9 +75,11 @@ export class AlertEngine {
     const silent = await this.db.query<{ id: string; last_seen_at: Date }>(
       `update servers s set status = 'offline' from agents a
        where a.server_id = s.id and a.revoked_at is null and s.status = 'online' and s.archived_at is null
-         and s.last_seen_at < to_timestamp($1::float8 / 1000) - make_interval(secs => greatest(60, a.interval_seconds * 3))
+         and case when s.last_seen_at >= to_timestamp($2::float8 / 1000) then s.last_seen_at
+                  else to_timestamp($2::float8 / 1000) + make_interval(secs => $3) end
+             < to_timestamp($1::float8 / 1000) - make_interval(secs => greatest(60, a.interval_seconds * 3))
        returning s.id, s.last_seen_at`,
-      [now],
+      [now, this.watchingSince, RETURN_SECONDS],
     );
     for (const { id } of silent) {
       await this.db.query(
@@ -109,6 +118,7 @@ export class AlertEngine {
         name: row.name,
         lastSeenAt: row.last_seen_at.getTime(),
         intervalSeconds: row.interval_seconds ?? 15,
+        watchingSince: this.watchingSince,
         now,
       };
       const freshFor = Math.max(FRESH_MS, missingAfterSeconds(60, server.intervalSeconds) * 1000);

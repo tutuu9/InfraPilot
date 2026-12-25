@@ -35,7 +35,10 @@ export interface NewEvent {
   message: string;
 }
 
-type Snapshot = Omit<ServiceState, 'since' | 'lastSeenAt'>;
+type Snapshot = Omit<ServiceState, 'since' | 'lastSeenAt'> & {
+  /** When Docker says it stopped. Known even if nobody was watching at that time. */
+  stoppedAt?: number;
+};
 
 function snapshots(tick: Tick, kind: ServiceState['kind']): Snapshot[] | null {
   if (kind === 'container') {
@@ -57,6 +60,7 @@ function snapshots(tick: Tick, kind: ServiceState['kind']): Snapshot[] | null {
           exitCode: c.exitCode ?? null,
           oomKilled: c.oomKilled,
           actions: c.actions,
+          ...(c.state === 'exited' && c.finishedAt && { stoppedAt: Date.parse(c.finishedAt) }),
         };
       }) ?? null
     );
@@ -100,7 +104,7 @@ export function trackServices(current: Map<string, ServiceState>, ticks: Tick[])
       const event = (what: string, subject: string, message: string) =>
         events.push({ ts: tick.ts, kind: `${kind}_${what}`, subject, message });
       const seen = new Set<string>();
-      for (const next of now) {
+      for (const { stoppedAt = Number.NaN, ...next } of now) {
         const key = `${kind}:${next.name}`;
         seen.add(key);
         const previous = current.get(key);
@@ -119,7 +123,8 @@ export function trackServices(current: Map<string, ServiceState>, ticks: Tick[])
           }
           if (changed) event('state', next.name, `${next.name}: ${describeState(previous)} → ${text}`);
         }
-        const since = previous && !changed ? previous.since : tick.ts;
+        const noticed = previous && !changed ? previous.since : tick.ts;
+        const since = stoppedAt <= tick.ts ? stoppedAt : noticed;
         current.set(key, { ...next, since, lastSeenAt: tick.ts });
       }
       for (const [key, gone] of current) {
