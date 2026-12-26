@@ -1,6 +1,6 @@
 # Checked by "cargo deny check" in CI.
 [graph]
-targets = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
+targets = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "x86_64-pc-windows-msvc"]
 
 [advisories]
 yanked = "deny"
@@ -13,6 +13,8 @@ allow = [
   "BSD-3-Clause",
   "ISC",
   "MIT",
+  # Some libraries under Tauri. It asks for changes to their own files only.
+  "MPL-2.0",
   "Unicode-3.0",
   "Zlib",
 ]

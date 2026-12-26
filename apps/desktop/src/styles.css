@@ -1,0 +1,44 @@
+/* The same tokens, themes and controls as the dashboard. */
+@import "../../web/src/app/globals.css";
+@import "@xterm/xterm/css/xterm.css";
+
+@font-face {
+  font-family: "Geist";
+  src: url("../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+}
+
+:root {
+  --font-geist-sans: "Geist";
+  --font-geist-mono: "Geist Mono";
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  user-select: none;
+}
+
+/* What people copy: addresses, fingerprints, messages. */
+.copy {
+  user-select: text;
+}
+
+dialog {
+  margin: auto;
+  color: var(--ink);
+}
+
+.xterm {
+  height: 100%;
+}
