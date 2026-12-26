@@ -11,6 +11,8 @@ use std::{
 use anyhow::{Context, bail};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 
+use crate::process::{command, independent};
+
 pub const OWNER: &str = "owner@infrapilot.local";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -47,7 +49,7 @@ pub fn image(name: &str) -> String {
 }
 
 fn docker() -> Command {
-    let mut command = Command::new("docker");
+    let mut command = command("docker");
     command.stdin(Stdio::null());
     command
 }
@@ -59,7 +61,7 @@ fn random<const N: usize>() -> anyhow::Result<[u8; N]> {
 }
 
 fn on_path(program: &str) -> bool {
-    Command::new(program)
+    command(program)
         .arg("--version")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -91,8 +93,7 @@ fn repository() -> Option<PathBuf> {
 }
 
 impl Control {
-    /// Creates what is missing in the data folder. `.env` and the secrets are never overwritten.
-    pub fn prepare() -> anyhow::Result<Self> {
+    pub fn new() -> anyhow::Result<Self> {
         let dir = match std::env::var_os("INFRAPILOT_HOME") {
             Some(dir) => PathBuf::from(dir),
             None => std::env::home_dir()
@@ -105,8 +106,13 @@ impl Control {
             Ok(port) => port.parse().context("INFRAPILOT_PORT is not a port")?,
             Err(_) => 8470,
         };
-        let control = Self { dir, project, port };
-        let secrets = control.dir.join("secrets");
+        fs::create_dir_all(&dir).with_context(|| format!("cannot create {}", dir.display()))?;
+        Ok(Self { dir, project, port })
+    }
+
+    /// Creates what is missing in the data folder. `.env` and the secrets are never overwritten.
+    fn prepare(&self) -> anyhow::Result<()> {
+        let secrets = self.dir.join("secrets");
         fs::create_dir_all(&secrets)
             .with_context(|| format!("cannot create {}", secrets.display()))?;
 
@@ -115,7 +121,7 @@ impl Control {
             ("compose.desktop.yml", DESKTOP),
             ("Caddyfile", CADDYFILE),
         ] {
-            fs::write(control.dir.join(name), content)?;
+            fs::write(self.dir.join(name), content)?;
         }
         let secret = |name: &str, value: String| -> anyhow::Result<()> {
             let file = secrets.join(name);
@@ -131,7 +137,7 @@ impl Control {
         secret("telegram_bot_token", String::new())?;
         secret("local_api_key", String::new())?;
 
-        let settings = control.dir.join(".env");
+        let settings = self.dir.join(".env");
         if !settings.exists() {
             let mut providers = vec!["scripted"];
             for (program, provider) in [("claude", "claude-cli"), ("codex", "codex-cli")] {
@@ -139,9 +145,9 @@ impl Control {
                     providers.push(provider);
                 }
             }
-            fs::write(settings, control.settings(&providers))?;
+            fs::write(settings, self.settings(&providers))?;
         }
-        Ok(control)
+        Ok(())
     }
 
     fn settings(&self, providers: &[&str]) -> String {
@@ -197,10 +203,27 @@ AI_DAILY_LIMIT=20
             .context("cannot run docker")
     }
 
-    pub fn start(&self) -> anyhow::Result<()> {
-        ensure_docker()?;
-        ensure_images()?;
-        println!("Starting InfraPilot. The first time this takes a few minutes.");
+    /// Whether monitoring was on when the program was used last.
+    pub fn wanted(&self) -> bool {
+        self.dir.join("monitoring-on").exists()
+    }
+
+    pub fn want(&self, on: bool) -> anyhow::Result<()> {
+        let file = self.dir.join("monitoring-on");
+        if on {
+            fs::write(file, "")?;
+        } else if file.exists() {
+            fs::remove_file(file)?;
+        }
+        Ok(())
+    }
+
+    pub fn start(&self, progress: &dyn Fn(&str)) -> anyhow::Result<()> {
+        progress("Looking for Docker");
+        self.prepare()?;
+        ensure_docker(progress)?;
+        ensure_images(progress)?;
+        progress("Starting the containers. The first time this takes a few minutes");
         let output = self.compose(&[
             "up",
             "-d",
@@ -229,13 +252,10 @@ AI_DAILY_LIMIT=20
         }
         let script = repository()?.join("apps/ai-runner/dist/main.js");
         if !script.is_file() {
-            println!(
-                "Claude CLI and Codex CLI are not available: run \"pnpm install && pnpm build\" in the repository once."
-            );
             return None;
         }
         let log = fs::File::create(self.dir.join("ai-runner.log")).ok()?;
-        Command::new("node")
+        command("node")
             .arg(script)
             .env("RUNNER_TOKEN_FILE", self.dir.join("secrets/runner_token"))
             .env("RUNNER_PORT", self.runner_port().to_string())
@@ -245,27 +265,6 @@ AI_DAILY_LIMIT=20
             .spawn()
             .ok()
             .map(Runner)
-    }
-
-    pub fn open_browser(&self) {
-        let url = self.url();
-        let mut command = if cfg!(windows) {
-            let mut command = Command::new("explorer");
-            command.arg(url);
-            command
-        } else {
-            let mut command = Command::new(if cfg!(target_os = "macos") {
-                "open"
-            } else {
-                "xdg-open"
-            });
-            command.arg(url);
-            command
-        };
-        if std::env::var_os("INFRAPILOT_NO_BROWSER").is_none() {
-            command.stdout(Stdio::null()).stderr(Stdio::null());
-            command.spawn().ok();
-        }
     }
 }
 
@@ -279,12 +278,21 @@ fn docker_answers() -> anyhow::Result<bool> {
     Ok(status.success())
 }
 
-fn ensure_docker() -> anyhow::Result<()> {
+fn ensure_docker(progress: &dyn Fn(&str)) -> anyhow::Result<()> {
     if docker_answers()? {
         return Ok(());
     }
-    println!("Docker is not running. Starting Docker Desktop.");
-    docker().args(["desktop", "start"]).output().ok();
+    progress("Starting Docker Desktop");
+    // Docker Desktop belongs to the person, not to this program, and stays when this program ends.
+    let start = |mut command: Command| {
+        command
+            .args(["desktop", "start"])
+            .stdin(Stdio::null())
+            .output()
+    };
+    if start(independent("docker")).is_err() {
+        start(command("docker")).ok();
+    }
     let deadline = Instant::now() + Duration::from_secs(180);
     while !docker_answers()? {
         anyhow::ensure!(
@@ -296,7 +304,7 @@ fn ensure_docker() -> anyhow::Result<()> {
     Ok(())
 }
 
-fn ensure_images() -> anyhow::Result<()> {
+fn ensure_images(progress: &dyn Fn(&str)) -> anyhow::Result<()> {
     for (name, dockerfile, target) in IMAGES {
         let tag = image(name);
         let present = docker()
@@ -311,7 +319,9 @@ fn ensure_images() -> anyhow::Result<()> {
         let repository = repository().with_context(|| {
             format!("the image {tag} is missing and this program does not lie in the InfraPilot repository, so it cannot be built")
         })?;
-        println!("Building {tag}. This happens once.");
+        progress(&format!(
+            "Building {tag}. This happens once and takes minutes"
+        ));
         let mut build = docker();
         build
             .current_dir(repository)
