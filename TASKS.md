@@ -71,8 +71,10 @@ Status: `[x]` done and verified, `[ ]` open.
 
 ## 10. Personal computer
 
-- [x] Launcher that starts the control plane and shows the account
+- [x] Program that starts the control plane and shows the account
 - [x] Connect, update and remove a server over SSH, with a plan and a confirmation
+- [x] A window with all servers, terminals, container logs and shells, and monitoring as a switch
+- [x] Notifications of Windows for alerts while the window is hidden
 - [x] No alerts about containers retired before monitoring or about InfraPilot's own downtime
 
 ## Later

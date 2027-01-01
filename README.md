@@ -57,12 +57,13 @@ Every analysis then counts against the limits of your own subscription.
 
 ## Run it on your own computer
 
-`InfraPilot.exe` starts everything with a double click, shows the address and the account, and connects servers
-you already reach with an SSH key. Build it once in the repository and leave it there:
+`InfraPilot.exe` is a window with all your servers. A click opens a terminal, signed in with your SSH key. Monitoring is
+a switch: it starts everything in Docker Desktop and shows load, containers and alerts of the servers where you set
+it up. Build it once in the repository and leave it there:
 
 ```powershell
 pnpm install; pnpm build
-cargo build --release -p infrapilot-launcher; copy target\release\InfraPilot.exe .
+cargo build --release -p infrapilot-desktop; copy target\release\InfraPilot.exe .
 ```
 
 What it does on a server and where its limits are: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#on-your-own-computer).
@@ -83,7 +84,8 @@ server.
 
 | Path                 | What                                                         |
 | -------------------- | ------------------------------------------------------------ |
-| `crates/`            | agent, docker-guard, wire protocol, launcher (Rust)          |
+| `crates/`            | agent, docker-guard, wire protocol, desktop program (Rust)   |
+| `apps/desktop`       | the window of `InfraPilot.exe` (React)                       |
 | `apps/api`           | HTTP API and background worker (NestJS, PostgreSQL, BullMQ)  |
 | `apps/web`           | dashboard (Next.js)                                          |
 | `apps/ai-runner`     | runs Claude CLI and Codex CLI with every tool switched off   |

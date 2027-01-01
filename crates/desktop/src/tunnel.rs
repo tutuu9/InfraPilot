@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::remote::Target;
+use crate::{process::last_line, ssh::Target};
 
 /// Where the agent finds the control plane on its server. Bound to loopback there.
 pub const REMOTE_PORT: u16 = 18_470;
@@ -81,7 +81,7 @@ fn keep_open(target: &Target, agent_port: u16, stop: &AtomicBool, state: &Mutex<
             .args(["-o", "ServerAliveCountMax=3"])
             .arg("-R")
             .arg(format!("127.0.0.1:{REMOTE_PORT}:127.0.0.1:{agent_port}"))
-            .arg(target.login())
+            .arg(&target.login)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
@@ -129,12 +129,4 @@ fn watch(mut child: Child, started: Instant, stop: &AtomicBool, state: &Mutex<St
         std::io::Read::read_to_string(&mut stderr, &mut text).ok();
     }
     last_line(&text)
-}
-
-pub fn last_line(text: &str) -> String {
-    text.lines()
-        .map(str::trim)
-        .rfind(|line| !line.is_empty())
-        .unwrap_or("ssh ended without a message")
-        .to_owned()
 }

@@ -199,12 +199,29 @@ Leave out docker-guard when `docker.enabled` is false.
 
 ## On your own computer
 
-`InfraPilot.exe` runs the control plane in Docker Desktop. It keeps settings, secrets and the list of servers in
-`.infrapilot` in your home folder. The account and its generated password are shown in its window.
+`InfraPilot.exe` is a program for Windows with all your servers in one window. It needs the OpenSSH client and WebView2,
+which are part of Windows 11. Docker Desktop is only needed for monitoring.
 
-**Connect a server over SSH** uses the `ssh` of the system with your own keys. It never asks for or stores an SSH
-password and refuses servers whose host key you have not accepted before: run `ssh user@host` once. It first
-only looks, then lists what will happen and waits for a yes. After that it
+**Add a server** with the address you use for SSH. The key is found the way `ssh` finds it, or you choose one. If this
+computer has not seen the server before, its fingerprint is shown and you confirm it. A server whose host key has
+changed is refused. The list is kept in `.infrapilot` in your home folder; passwords are never stored.
+
+**Terminal** signs you in and opens a shell in a tab. If a server takes no key, `ssh` asks for the password there.
+Ctrl+C copies a selection and interrupts when nothing is selected; Ctrl+V pastes. The right mouse button copies a
+selection, or pastes when there is none. For a monitored server the logs of a container and a shell inside it are one
+click away as well.
+
+| Keys                               | What they do                     |
+| ---------------------------------- | -------------------------------- |
+| Ctrl+Tab, Ctrl+Shift+Tab           | next and previous tab            |
+| Ctrl+Shift+T, Ctrl+Shift+W         | another terminal, close this one |
+| Ctrl+Shift+F                       | find in the output               |
+| Ctrl and plus, minus or zero       | size of the letters              |
+| Enter, after the session has ended | connect again                    |
+
+**Monitoring** starts the control plane in Docker Desktop. Settings and secrets are in `.infrapilot`, and you are signed
+in to the dashboard without typing the generated password. "Set up monitoring" on a server first only looks, then
+lists what will happen and waits for a yes. After that it
 
 - loads the two images over SSH and writes `~/infrapilot-agent` on the server,
 - registers and starts the agent, with actions switched off,
@@ -214,7 +231,9 @@ only looks, then lists what will happen and waits for a yes. After that it
 The account on the server must be able to use Docker, directly or through `sudo` without a password. The SSH
 server must allow TCP forwarding, which is the default.
 
-**Watching stops when the program is closed or the computer sleeps.** Agents then keep their data for up to seven
+**Watching stops when the program ends or the computer sleeps.** Closing the window asks whether InfraPilot should stay
+in the notification area. There it shows new alerts, and the end of critical ones, as notifications of Windows; turn
+them off in the settings of Windows if you do not want them. Agents then keep their data for up to seven
 days and send it later, but nobody gets an alert in the meantime. For alerts around the clock, run the control
 plane on a server that is always on.
 

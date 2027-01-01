@@ -1,0 +1,33 @@
+{
+  "$schema": "gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The window of the program itself. The dashboard window is not listed and can call nothing.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-overview",
+    "allow-details",
+    "allow-ssh-choices",
+    "allow-check-server",
+    "allow-trust-host",
+    "allow-add-server",
+    "allow-edit-server",
+    "allow-forget-server",
+    "allow-inspect-server",
+    "allow-install-agent",
+    "allow-update-agent",
+    "allow-remove-agent",
+    "allow-start-monitoring",
+    "allow-stop-monitoring",
+    "allow-sign-in",
+    "allow-open-dashboard",
+    "allow-open-terminal",
+    "allow-write-terminal",
+    "allow-ack-terminal",
+    "allow-resize-terminal",
+    "allow-close-terminal",
+    "allow-hide-window",
+    "allow-quit"
+  ]
+}
