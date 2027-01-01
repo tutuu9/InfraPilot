@@ -77,6 +77,9 @@ export const onProgress = (id: string, show: (text: string) => void) =>
     if (payload.id === id) show(payload.text);
   });
 export const onClosing = (act: () => void) => listen('closing', act);
+/** A notification was clicked. The server is missing when it was about several. */
+export const onShow = (act: (id: string | null) => void) =>
+  listen<string | null>('show', ({ payload }) => act(payload));
 export const onLeaving = (act: () => void) => listen('leaving', act);
 
 export interface TerminalEnds {

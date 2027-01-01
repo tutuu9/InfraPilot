@@ -1,10 +1,11 @@
 import { LayoutDashboard, LayoutGrid, LoaderCircle, Plus, SquareTerminal, X } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   getOverview,
   type Overview,
   onClosing,
   onLeaving,
+  onShow,
   openDashboard,
   type Purpose,
   type Server,
@@ -19,6 +20,7 @@ import {
   PasswordDialog,
   ServerDialog,
 } from './dialogs';
+import { fitting, type Shortcut, shortcut, storedSize, storeSize, USUAL_SIZE } from './keys';
 import { type Act, AllServers, ServerPage } from './pages';
 import { describe, type Tone } from './status';
 import { type TerminalTab, TerminalView } from './terminal';
@@ -30,6 +32,8 @@ type Open =
   | { kind: 'change'; server: string; change: Change };
 
 const PAGE = 'page';
+/** Fewer servers are found faster with the eyes. */
+const MANY = 6;
 
 function useOverview() {
   const [state, setState] = useState<Overview | null>(null);
@@ -75,9 +79,44 @@ export function App() {
   const [open, setOpen] = useState<Open | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [fontSize, setFontSize] = useState(storedSize);
+  const [finding, setFinding] = useState(false);
+  const [filter, setFilter] = useState('');
+  const shortcuts = useRef<(pressed: Shortcut) => void>(() => {});
 
   useEffect(() => {
-    const listening = [onClosing(() => setOpen({ kind: 'closing' })), onLeaving(() => setLeaving(true))];
+    // Before the terminal sees the key, which would send it to the server.
+    const press = (event: KeyboardEvent) => {
+      const pressed = shortcut(event);
+      if (!pressed || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      shortcuts.current(pressed);
+    };
+    // The menu of the browser offers to reload the page, which would end every terminal.
+    const menu = (event: MouseEvent) => {
+      if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+    };
+    window.addEventListener('keydown', press, true);
+    window.addEventListener('contextmenu', menu);
+    return () => {
+      window.removeEventListener('keydown', press, true);
+      window.removeEventListener('contextmenu', menu);
+    };
+  }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a search belongs to the tab it was opened in
+  useEffect(() => setFinding(false), [active]);
+
+  useEffect(() => {
+    const listening = [
+      onClosing(() => setOpen({ kind: 'closing' })),
+      onLeaving(() => setLeaving(true)),
+      onShow((id) => {
+        setSelected(id);
+        setActive(PAGE);
+      }),
+    ];
     return () => {
       for (const stop of listening) void stop.then((end) => end());
     };
@@ -133,6 +172,31 @@ export function App() {
     change: (server, change) => setOpen({ kind: 'change', server: server.id, change }),
     start: () => void report(startMonitoring()),
   };
+  const resize = (size: number) => {
+    setFontSize(fitting(size));
+    storeSize(fitting(size));
+  };
+  const turn = (by: number) => {
+    const all = [PAGE, ...tabs.map((tab) => tab.id)];
+    setActive(all[(all.indexOf(active) + by + all.length) % all.length] ?? PAGE);
+  };
+  const current = tabs.find((tab) => tab.id === active);
+  shortcuts.current = (pressed) => {
+    const server = find(current?.server ?? selected);
+    if (pressed === 'next-tab') turn(1);
+    else if (pressed === 'previous-tab') turn(-1);
+    else if (pressed === 'new-terminal' && server) act.terminal(server);
+    else if (pressed === 'close-tab' && current) closeTab(current.id);
+    else if (pressed === 'find' && current) setFinding(true);
+    else if (pressed === 'larger') resize(fontSize + 1);
+    else if (pressed === 'smaller') resize(fontSize - 1);
+    else if (pressed === 'usual-size') resize(USUAL_SIZE);
+  };
+  const filtered = state.servers.length > MANY;
+  const wanted = filtered ? filter.trim().toLowerCase() : '';
+  const listed = state.servers.filter(({ name, address }) =>
+    `${name} ${address}`.toLowerCase().includes(wanted),
+  );
   const subject = open && 'server' in open ? find(open.server) : undefined;
 
   return (
@@ -160,8 +224,19 @@ export function App() {
               onClick={act.add}
             />
           </div>
+          {filtered && (
+            <input
+              type="search"
+              className="control mb-2"
+              aria-label="Filter the servers"
+              placeholder="Filter"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            />
+          )}
+          {listed.length === 0 && wanted && <p className="px-2.5 text-muted">No server matches.</p>}
           <ul className="space-y-0.5">
-            {state.servers.map((server) => {
+            {listed.map((server) => {
               const status = describe(server, state.phase);
               return (
                 <li key={server.id} className="group relative">
@@ -232,7 +307,14 @@ export function App() {
             )}
           </div>
           {tabs.map((tab) => (
-            <TerminalView key={tab.id} tab={tab} active={active === tab.id} />
+            <TerminalView
+              key={tab.id}
+              tab={tab}
+              active={active === tab.id}
+              fontSize={fontSize}
+              finding={finding && active === tab.id}
+              onFound={() => setFinding(false)}
+            />
           ))}
         </div>
       </main>

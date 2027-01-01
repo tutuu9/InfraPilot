@@ -4,6 +4,7 @@
 //! their own SSH keys, and it changes something on a server only after they confirmed the plan.
 
 pub mod agent;
+pub mod alerts;
 pub mod api;
 pub mod control;
 pub mod process;
@@ -13,5 +14,7 @@ pub mod tunnel;
 
 #[cfg(windows)]
 pub mod app;
+#[cfg(windows)]
+mod notify;
 #[cfg(windows)]
 mod terminal;

@@ -26,8 +26,10 @@ use tauri::{
 
 use crate::{
     agent::{self, Found},
+    alerts::{self, Alert, Watch},
     api::Api,
     control::{Control, Runner},
+    notify,
     servers::{self, Server},
     ssh::{self, HostKeys, SignIn, Target},
     terminal::{Purpose, Terminals},
@@ -735,17 +737,73 @@ fn show(app: &AppHandle) {
     }
 }
 
+const TRAY: &str = "tray";
+
+/// Says what changes on the servers, also while the window is hidden.
+fn watch_alerts(app: &AppHandle, desktop: &Shared) {
+    let (app, desktop) = (app.clone(), desktop.clone());
+    let name = app.config().identifier.clone();
+    notify::register(&name, desktop.control.dir()).ok();
+    thread::spawn(move || {
+        let mut watch = Watch::default();
+        loop {
+            thread::sleep(Duration::from_secs(10));
+            let say = |text: &str| {
+                if let Some(tray) = app.tray_by_id(TRAY) {
+                    tray.set_tooltip(Some(text)).ok();
+                }
+            };
+            if desktop.phase() != Phase::On {
+                // What opens until monitoring is on again is old by then.
+                watch = Watch::default();
+                say("InfraPilot: monitoring is off");
+                continue;
+            }
+            if !desktop.signed_in() {
+                continue;
+            }
+            let open: Option<Vec<Alert>> = desktop
+                .api
+                .get("/api/alerts")
+                .ok()
+                .and_then(|answer| serde_json::from_value(answer).ok());
+            // No answer is no news either: nothing was resolved by it.
+            let Some(open) = open else { continue };
+            say(&alerts::summary(&open));
+            for note in watch.news(open) {
+                let id = note.server.as_deref().and_then(|server| {
+                    let servers = desktop.servers().ok()?;
+                    let found = servers
+                        .into_iter()
+                        .find(|own| own.agent.as_ref().is_some_and(|a| a.server == server))?;
+                    Some(found.id)
+                });
+                let app = app.clone();
+                notify::show(&name, &note, move || {
+                    show(&app);
+                    app.emit_to("main", "show", &id).ok();
+                })
+                .ok();
+            }
+        }
+    });
+}
+
 fn setup(app: &tauri::App, desktop: &Shared) -> Result<(), Box<dyn std::error::Error>> {
     WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
         .title("InfraPilot")
         .inner_size(1240.0, 800.0)
         .min_inner_size(880.0, 560.0)
         .data_directory(desktop.control.dir().join("window"))
+        // F5 would reload the page and with it lose every open terminal.
+        .browser_accelerator_keys(false)
+        // For pasting into a terminal with the right mouse button.
+        .enable_clipboard_access()
         .build()?;
 
     let open = MenuItem::with_id(app, "open", "Open InfraPilot", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Stop and quit", true, None::<&str>)?;
-    let mut tray = TrayIconBuilder::new()
+    let mut tray = TrayIconBuilder::with_id(TRAY)
         .tooltip("InfraPilot")
         .menu(&Menu::with_items(app, &[&open, &quit])?)
         .show_menu_on_left_click(false)
@@ -768,6 +826,7 @@ fn setup(app: &tauri::App, desktop: &Shared) -> Result<(), Box<dyn std::error::E
     }
     tray.build(app)?;
 
+    watch_alerts(app.handle(), desktop);
     if desktop.control.wanted() {
         desktop.start();
     }

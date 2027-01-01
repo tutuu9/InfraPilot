@@ -108,6 +108,8 @@ everything that acts, `apps/desktop` is the page inside the window.
 - **Monitoring** is a switch. It starts the Compose project with ports on 127.0.0.1 only, runs ai-runner with the
   CLI logins of the person, and keeps one `ssh -R` tunnel per monitored server. The agent sends to the server's own
   loopback address, and the tunnel ends at a Caddy port that serves `/agent/*` and nothing else.
+- **Alerts** become notifications of Windows while monitoring is on. The program asks the control plane for the open ones
+  and announces only what changed, a wave of them as one.
 - **The dashboard** opens in a second window that cannot reach any command of the program.
 
 The control plane itself never gets an SSH key and still never logs in anywhere. The parts that need a window are

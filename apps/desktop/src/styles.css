@@ -42,3 +42,7 @@ dialog {
 .xterm {
   height: 100%;
 }
+/* Otherwise a black strip shows below the last line. */
+.xterm .xterm-viewport {
+  background-color: transparent;
+}

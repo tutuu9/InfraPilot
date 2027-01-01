@@ -1,7 +1,7 @@
 import type { ServerSummary } from '@infrapilot/contracts';
 import { expect, test } from 'vitest';
 import type { Server } from '../src/bridge';
-import { describe } from '../src/status';
+import { describe, ending } from '../src/status';
 
 const live = (part: Partial<ServerSummary> = {}) =>
   ({ status: 'online', openIncidents: 0, worstSeverity: null, ...part }) as ServerSummary;
@@ -40,4 +40,10 @@ test('trouble shows its severity, and a silent agent is told apart from a lost c
   const offline = live({ status: 'offline' });
   expect(describe(server({ live: offline }), 'on').text).toBe('Agent is silent');
   expect(describe(server({ live: offline, link: 'connecting' }), 'on').text).toBe('Not reachable');
+});
+
+test('leaving a shell after a failed command does not look like a lost connection', () => {
+  expect(ending(0)).toBe('The session has ended.');
+  expect(ending(130)).toBe('The session has ended.');
+  expect(ending(255)).toBe('The connection failed or was lost.');
 });

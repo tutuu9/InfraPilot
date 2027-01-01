@@ -45,8 +45,8 @@ cargo test --workspace --locked
 ```
 
 The window of `crates/desktop` is for Windows and embeds `apps/desktop/dist`, so build that first with
-`pnpm --filter @infrapilot/desktop build`. docker-guard and parts of the agent are for Linux. On Windows and macOS run the Rust checks in a container
-(in Git Bash put `MSYS_NO_PATHCONV=1` in front):
+`pnpm --filter @infrapilot/desktop build`. docker-guard and parts of the agent are for Linux. On Windows and macOS
+run the Rust checks in a container (in Git Bash put `MSYS_NO_PATHCONV=1` in front):
 
 ```bash
 docker run --rm -v "$PWD:/src:ro" -v infrapilot-cargo:/cache -e CARGO_HOME=/cache/home -e CARGO_TARGET_DIR=/cache/target \

@@ -21,3 +21,7 @@ export function describe(server: Server, phase: Overview['phase']): { tone: Tone
   }
   return { tone: 'good', text: 'Online' };
 }
+
+/** Ssh passes on the exit code of the last command; only 255 is its own and means trouble. */
+export const ending = (code: number) =>
+  code === 255 ? 'The connection failed or was lost.' : 'The session has ended.';
