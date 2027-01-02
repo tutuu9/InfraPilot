@@ -102,17 +102,19 @@ start or stop exactly the containers you allowlisted. Leave databases off that l
 
 ### The program on a personal computer
 
-| #   | Threat                                                            | Control                                                                                                                                                             | Verified by                |
-| --- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| T30 | The control plane gains SSH access to servers                     | Only the desktop program calls `ssh`, as the person who runs it; keys never enter a container or the database                                                       | design                     |
-| T31 | A typed or remote value turns into a command                      | Targets and container names are checked against a character list; answers from the server are data, quoted for TOML or matched to known values                      | desktop tests              |
-| T32 | A local user of the server reaches the dashboard                  | The tunnel ends at a port that serves `/agent/` only                                                                                                                | manual test                |
-| T33 | A page in the program opens terminals or changes servers          | Commands are granted to the main window only, which loads its files from the program under a strict CSP; the dashboard window has none and stays on its own address | manual test                |
-| T34 | Somebody pretends to be the server                                | Fingerprints of an unknown server are shown before the key is stored; a changed host key is refused                                                                 | desktop tests, manual test |
-| T35 | Output of a server attacks through the terminal or a notification | It is drawn by a terminal emulator or set as plain text; it cannot read or write the clipboard, open links or call commands                                         | design                     |
+| #   | Threat                                                            | Control                                                                                                                                                                                                                        | Verified by                |
+| --- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| T30 | The control plane gains SSH access to servers                     | Only the desktop program calls `ssh`, as the person who runs it; keys never enter a container or the database                                                                                                                  | design                     |
+| T31 | A typed or remote value turns into a command                      | Targets and container names are checked against a character list; answers from the server are data, quoted for TOML or matched to known values                                                                                 | desktop tests              |
+| T32 | A local user of the server reaches the dashboard                  | The tunnel ends at a port that serves `/agent/` only                                                                                                                                                                           | manual test                |
+| T33 | A page in the program opens terminals or changes servers          | Commands are granted to the main window only, which loads its files from the program under a strict CSP; the dashboard window has none and stays on its own address                                                            | manual test                |
+| T34 | Somebody pretends to be the server                                | Fingerprints of an unknown server are shown before the key is stored; a changed host key is refused                                                                                                                            | desktop tests, manual test |
+| T35 | Output of a server attacks through the terminal or a notification | It is drawn by a terminal emulator or set as plain text; it cannot read or write the clipboard, open links or call commands; commands from its history are single lines without control characters and never run by themselves | design                     |
+| T36 | Secrets end up in the history of commands                         | Commands are read from the screen, where passwords are not shown; one in which a secret is recognised is neither kept nor shown; the file stays on this computer and the control plane never gets it                           | desktop tests, manual test |
 
 **Residual:** the program can do on a server whatever your SSH account can, and so can anybody who sits at the unlocked
-computer. Before it changes a server it shows its plan and asks.
+computer. Before it changes a server it shows its plan and asks. The history of commands is a plain file like the
+one of a shell: a secret that is not recognised stands in it until that command is forgotten.
 
 ### Platform
 

@@ -1,5 +1,20 @@
 export type Shortcut =
-  'next-tab' | 'previous-tab' | 'new-terminal' | 'close-tab' | 'find' | 'larger' | 'smaller' | 'usual-size';
+  | 'next-tab'
+  | 'previous-tab'
+  | 'new-terminal'
+  | 'close-tab'
+  | 'find'
+  | 'history'
+  | 'larger'
+  | 'smaller'
+  | 'usual-size';
+
+const WITH_SHIFT: Record<string, Shortcut> = {
+  KeyT: 'new-terminal',
+  KeyW: 'close-tab',
+  KeyF: 'find',
+  KeyH: 'history',
+};
 
 type Keys = Pick<KeyboardEvent, 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey' | 'code' | 'key'>;
 
@@ -9,9 +24,7 @@ export function shortcut({ ctrlKey, shiftKey, altKey, metaKey, code, key }: Keys
   if (code === 'Tab') return shiftKey ? 'previous-tab' : 'next-tab';
   // On some layouts the plus needs Shift.
   if (key === '+' || key === '=' || code === 'NumpadAdd') return 'larger';
-  if (shiftKey) {
-    return code === 'KeyT' ? 'new-terminal' : code === 'KeyW' ? 'close-tab' : code === 'KeyF' ? 'find' : null;
-  }
+  if (shiftKey) return WITH_SHIFT[code] ?? null;
   if (key === '-' || code === 'NumpadSubtract') return 'smaller';
   if (code === 'Digit0' || code === 'Numpad0') return 'usual-size';
   return null;

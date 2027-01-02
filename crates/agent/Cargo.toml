@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 infrapilot-config.workspace = true
 infrapilot-protocol.workspace = true
+infrapilot-redact.workspace = true
 infrapilot-udshttp.workspace = true
 anyhow.workspace = true
 clap.workspace = true

@@ -29,6 +29,10 @@ fn windows() {
         "ack_terminal",
         "resize_terminal",
         "close_terminal",
+        "history",
+        "remember_command",
+        "forget_commands",
+        "server_history",
         "hide_window",
         "quit",
     ]);

@@ -14,6 +14,7 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing how parts talk to each o
 | `crates/agent`        | collects, redacts, buffers and sends; runs allowlisted commands                      |
 | `crates/docker-guard` | the only process that touches `docker.sock`                                          |
 | `crates/protocol`     | wire types and signatures                                                            |
+| `crates/redact`       | finds and removes secrets, for the agent and the desktop program                     |
 | `crates/desktop`      | `InfraPilot.exe`: servers, SSH terminals, control plane on a personal computer       |
 | `apps/desktop`        | the page inside that window (React, Vite)                                            |
 | `apps/api`            | HTTP API (`main.ts`) and background worker (`worker.ts`), one image                  |
@@ -73,7 +74,7 @@ These are the promises of the product. Do not weaken one to make a feature or a 
 6. **Agents only connect outwards.** Targets of checks come from the local file, never from the control plane.
 7. **The control plane never logs in to a server.** Only the desktop program uses SSH, as the person who runs
    it. It shows a plan and gets a yes before it changes a server. Terminals belong to the person: nothing else types
-   into them, and the assistant never sees them.
+   into them, and the assistant never sees them or their history.
 
 ## Conventions
 

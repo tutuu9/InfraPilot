@@ -1,4 +1,12 @@
-import { LayoutDashboard, LayoutGrid, LoaderCircle, Plus, SquareTerminal, X } from 'lucide-react';
+import {
+  LayoutDashboard,
+  LayoutGrid,
+  LoaderCircle,
+  Plus,
+  Server as ServerIcon,
+  SquareTerminal,
+  X,
+} from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   getOverview,
@@ -22,8 +30,8 @@ import {
 } from './dialogs';
 import { fitting, type Shortcut, shortcut, storedSize, storeSize, USUAL_SIZE } from './keys';
 import { type Act, AllServers, ServerPage } from './pages';
-import { describe, type Tone } from './status';
-import { type TerminalTab, TerminalView } from './terminal';
+import { describe, numbered, type Tone } from './status';
+import { type Link, type TerminalTab, TerminalView } from './terminal';
 import { Button, cx, message, Notice, sentence } from './ui';
 
 type Open =
@@ -32,6 +40,7 @@ type Open =
   | { kind: 'change'; server: string; change: Change };
 
 const PAGE = 'page';
+const HISTORY_OPEN = 'history-open';
 /** Fewer servers are found faster with the eyes. */
 const MANY = 6;
 
@@ -82,6 +91,9 @@ export function App() {
   const [fontSize, setFontSize] = useState(storedSize);
   const [finding, setFinding] = useState(false);
   const [filter, setFilter] = useState('');
+  const [links, setLinks] = useState<Record<string, Link>>({});
+  const [history, setHistory] = useState(() => localStorage.getItem(HISTORY_OPEN) === 'yes');
+  const [recorded, setRecorded] = useState(0);
   const shortcuts = useRef<(pressed: Shortcut) => void>(() => {});
 
   useEffect(() => {
@@ -161,7 +173,11 @@ export function App() {
   };
   const act: Act = {
     terminal: (server, purpose = { kind: 'shell' }) => {
-      const tab = { id: crypto.randomUUID(), server: server.id, title: title(server, purpose), purpose };
+      const name = numbered(
+        title(server, purpose),
+        tabs.map((tab) => tab.title),
+      );
+      const tab = { id: crypto.randomUUID(), server: server.id, title: name, purpose };
       setTabs([...tabs, tab]);
       setActive(tab.id);
     },
@@ -176,22 +192,28 @@ export function App() {
     setFontSize(fitting(size));
     storeSize(fitting(size));
   };
+  const showHistory = (shown: boolean) => {
+    setHistory(shown);
+    localStorage.setItem(HISTORY_OPEN, shown ? 'yes' : 'no');
+  };
   const turn = (by: number) => {
     const all = [PAGE, ...tabs.map((tab) => tab.id)];
     setActive(all[(all.indexOf(active) + by + all.length) % all.length] ?? PAGE);
   };
   const current = tabs.find((tab) => tab.id === active);
   shortcuts.current = (pressed) => {
-    const server = find(current?.server ?? selected);
+    const server = subjectOfTab;
     if (pressed === 'next-tab') turn(1);
     else if (pressed === 'previous-tab') turn(-1);
     else if (pressed === 'new-terminal' && server) act.terminal(server);
     else if (pressed === 'close-tab' && current) closeTab(current.id);
     else if (pressed === 'find' && current) setFinding(true);
+    else if (pressed === 'history' && current) showHistory(!history);
     else if (pressed === 'larger') resize(fontSize + 1);
     else if (pressed === 'smaller') resize(fontSize - 1);
     else if (pressed === 'usual-size') resize(USUAL_SIZE);
   };
+  const subjectOfTab = find(current?.server ?? selected);
   const filtered = state.servers.length > MANY;
   const wanted = filtered ? filter.trim().toLowerCase() : '';
   const listed = state.servers.filter(({ name, address }) =>
@@ -241,7 +263,7 @@ export function App() {
               return (
                 <li key={server.id} className="group relative">
                   <Entry
-                    current={active === PAGE && page?.id === server.id}
+                    current={(current ? current.server : page?.id) === server.id}
                     onClick={() => go(server.id)}
                     className="pr-11"
                   >
@@ -276,7 +298,12 @@ export function App() {
         {tabs.length > 0 && (
           <div className="strip flex shrink-0 gap-1 border-b border-line bg-surface px-2 pt-2">
             <Tab current={active === PAGE} onClick={() => setActive(PAGE)}>
-              {page?.name ?? 'All servers'}
+              {page ? (
+                <ServerIcon aria-hidden className="size-4 shrink-0" />
+              ) : (
+                <LayoutGrid aria-hidden className="size-4 shrink-0" />
+              )}
+              <span className="truncate">{page?.name ?? 'All servers'}</span>
             </Tab>
             {tabs.map((tab) => (
               <Tab
@@ -285,10 +312,19 @@ export function App() {
                 onClick={() => setActive(tab.id)}
                 onClose={() => closeTab(tab.id)}
               >
-                <SquareTerminal aria-hidden className="size-4 shrink-0" />
-                {tab.title}
+                <LinkMark link={links[tab.id]} />
+                <span className="truncate">{tab.title}</span>
               </Tab>
             ))}
+            {subjectOfTab && (
+              <Button
+                look="quiet"
+                icon={Plus}
+                aria-label={`Another terminal on ${subjectOfTab.name}`}
+                title={`Another terminal on ${subjectOfTab.name} (Ctrl+Shift+T)`}
+                onClick={() => act.terminal(subjectOfTab)}
+              />
+            )}
           </div>
         )}
         <div className="relative min-h-0 flex-1">
@@ -301,7 +337,7 @@ export function App() {
               </div>
             )}
             {page ? (
-              <ServerPage key={page.id} server={page} phase={state.phase} act={act} />
+              <ServerPage key={page.id} server={page} phase={state.phase} recorded={recorded} act={act} />
             ) : (
               <AllServers state={state} act={act} />
             )}
@@ -310,10 +346,16 @@ export function App() {
             <TerminalView
               key={tab.id}
               tab={tab}
+              server={find(tab.server)}
               active={active === tab.id}
               fontSize={fontSize}
               finding={finding && active === tab.id}
-              onFound={() => setFinding(false)}
+              onFind={setFinding}
+              history={history}
+              onHistory={showHistory}
+              recorded={recorded}
+              onRecorded={() => setRecorded((count) => count + 1)}
+              onLink={(link) => setLinks((all) => ({ ...all, [tab.id]: link }))}
             />
           ))}
         </div>
@@ -370,8 +412,10 @@ function Entry({
       aria-current={current ? 'page' : undefined}
       onClick={onClick}
       className={cx(
-        'flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left',
-        current ? 'bg-accent/12' : 'hover:bg-raised',
+        'relative flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left',
+        current
+          ? 'bg-accent/12 before:absolute before:inset-y-2 before:left-0 before:w-0.75 before:rounded-full before:bg-accent'
+          : 'hover:bg-raised',
         className,
       )}
     >
@@ -388,6 +432,20 @@ const DOT: Record<Tone, string> = {
 };
 const Dot = ({ tone, label }: { tone: Tone; label: string }) => (
   <span role="img" aria-label={label} className={cx('size-2.5 shrink-0 rounded-full', DOT[tone])} />
+);
+
+const LINKS: Record<Link, { text: string; className: string }> = {
+  connecting: { text: 'Connecting', className: 'animate-pulse bg-edge' },
+  open: { text: 'Connected', className: 'bg-good' },
+  ended: { text: 'Ended', className: 'border-2 border-edge' },
+};
+const LinkMark = ({ link = 'connecting' }: { link?: Link }) => (
+  <span
+    role="img"
+    aria-label={LINKS[link].text}
+    title={LINKS[link].text}
+    className={cx('size-2 shrink-0 rounded-full', LINKS[link].className)}
+  />
 );
 
 function Tab({
@@ -413,7 +471,7 @@ function Tab({
         aria-current={current ? 'page' : undefined}
         onClick={onClick}
         onAuxClick={(event) => event.button === 1 && onClose?.()}
-        className={cx('flex min-h-9 max-w-56 items-center gap-2 truncate pl-3', onClose ? 'pr-1' : 'pr-3')}
+        className={cx('flex min-h-9 max-w-56 items-center gap-2 pl-3', onClose ? 'pr-1' : 'pr-3')}
       >
         {children}
       </button>

@@ -1,4 +1,5 @@
-//! Removes secrets and personal data from log text before it is buffered or sent.
+//! Removes secrets and personal data from text. The agent uses it before a log line is buffered or sent, the
+//! desktop program to keep commands with secrets out of the history.
 //!
 //! The rules are mirrored in `packages/contracts/src/redact.ts`; both run the same fixture file.
 
@@ -52,6 +53,24 @@ static IPV6: LazyLock<Regex> =
 static OPAQUE: LazyLock<Regex> = LazyLock::new(|| re(r"\b[A-Za-z0-9_+=-]{32,}"));
 static UUID: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"));
+
+/// Whether there is a secret in the text. Addresses of people and machines are none.
+pub fn has_secret(text: &str) -> bool {
+    let patterns = [
+        &PRIVATE_KEY,
+        &COOKIE,
+        &JWT,
+        &AUTH_HEADER,
+        &BEARER,
+        &URL_CREDENTIALS,
+        &QUOTED_SECRET,
+        &SECRET_PAIR,
+        &KNOWN_TOKEN,
+        &TELEGRAM_TOKEN,
+    ];
+    patterns.iter().any(|pattern| pattern.is_match(text))
+        || OPAQUE.find_iter(text).any(|m| is_opaque_token(m.as_str()))
+}
 
 pub struct Redactor {
     /// Keeps pseudonyms stable on one server and unlinkable across servers.
@@ -206,6 +225,23 @@ mod tests {
             }
         }
         assert!(failures.is_empty(), "\n{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn a_secret_is_told_apart_from_an_address() {
+        // Put together here, so that the search for secrets in this repository does not find it.
+        let token = ["ghp", "abcdefghijklmnopqrstuvwxyz0123456789"].join("_");
+        for secret in [
+            "password=x",
+            "https://me:pw@example.com/a",
+            token.as_str(),
+            "0123456789abcdef0123456789abcdef",
+        ] {
+            assert!(has_secret(secret), "{secret}");
+        }
+        for harmless in ["ssh me@example.com", "ping 203.0.113.9", "docker ps -a"] {
+            assert!(!has_secret(harmless), "{harmless}");
+        }
     }
 
     #[test]

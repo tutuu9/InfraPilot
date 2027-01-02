@@ -42,6 +42,7 @@ flowchart LR
 | `crates/agent`                   | Rust             | Collect, redact, buffer, send; run allowlisted commands                                                        | `/proc`, `/sys`, configured files, guard socket |
 | `crates/docker-guard`            | Rust             | The only process that touches `docker.sock`                                                                    | `docker.sock`, no network                       |
 | `crates/desktop`, `apps/desktop` | Rust, TypeScript | Optional: `InfraPilot.exe`, a window with your servers, terminals and the control plane on a personal computer | The person's Docker and SSH keys                |
+| `crates/redact`                  | Rust             | Finds and removes secrets; shared by the agent and the desktop program                                         | nothing                                         |
 | `crates/protocol`                | Rust             | Wire types, canonical strings, signatures                                                                      | nothing                                         |
 | `apps/api`                       | TypeScript       | HTTP API, ingest, auth, RBAC, audit                                                                            | PostgreSQL, Redis                               |
 | `apps/api` (worker entrypoint)   | TypeScript       | Alerting, rollups, retention, notifications, AI loop                                                           | PostgreSQL, Redis, Telegram, LLM                |
@@ -105,6 +106,10 @@ everything that acts, `apps/desktop` is the page inside the window.
 - **Servers and terminals** need nothing but the `ssh` of the system. A terminal is that `ssh` in a pseudo console,
   signed in with the person's own key. Output waits until the page has drawn it, so a flood of text cannot fill the
   memory.
+- **History** keeps the commands typed in these terminals in a file on this computer. The page reads them from the drawn
+  screen, not from the keys, so input that a server does not echo is never seen. The history the server keeps itself is
+  only read over SSH and shown. Commands with a secret are dropped by the same rules that redact logs, and nothing of it
+  reaches the control plane.
 - **Monitoring** is a switch. It starts the Compose project with ports on 127.0.0.1 only, runs ai-runner with the
   CLI logins of the person, and keeps one `ssh -R` tunnel per monitored server. The agent sends to the server's own
   loopback address, and the tunnel ends at a Caddy port that serves `/agent/*` and nothing else.

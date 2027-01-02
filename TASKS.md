@@ -75,6 +75,7 @@ Status: `[x]` done and verified, `[ ]` open.
 - [x] Connect, update and remove a server over SSH, with a plan and a confirmation
 - [x] A window with all servers, terminals, container logs and shells, and monitoring as a switch
 - [x] Notifications of Windows for alerts while the window is hidden
+- [x] History of commands per server, recorded here or read from the server, without secrets
 - [x] No alerts about containers retired before monitoring or about InfraPilot's own downtime
 
 ## Later

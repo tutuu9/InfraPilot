@@ -211,11 +211,25 @@ Ctrl+C copies a selection and interrupts when nothing is selected; Ctrl+V pastes
 selection, or pastes when there is none. For a monitored server the logs of a container and a shell inside it are one
 click away as well.
 
+**History** shows the commands of a server, beside the terminal and on the page of the server. A click puts one into the
+terminal without running it.
+
+- _Recorded here_ are the commands you ran in the terminals of this program. They are read from the screen after Enter, so
+  a password that is asked for is never among them. Full-screen programs, container logs and prompts other than those of
+  a shell are left out, and so is a command that starts with a space. The last 1000 of each server are kept in
+  `.infrapilot/history.json` until you forget them or take the server off the list.
+- _From the server_ reads `~/.bash_history` and `~/.zsh_history` of your account there. It needs a key, changes nothing and
+  is not stored here. Most shells write a command there only when the session ends.
+
+A command in which a secret is recognised, such as `mysql -psecret`, is neither kept nor shown. This cannot catch every
+secret: if one slipped through, forget that command.
+
 | Keys                               | What they do                     |
 | ---------------------------------- | -------------------------------- |
 | Ctrl+Tab, Ctrl+Shift+Tab           | next and previous tab            |
 | Ctrl+Shift+T, Ctrl+Shift+W         | another terminal, close this one |
 | Ctrl+Shift+F                       | find in the output               |
+| Ctrl+Shift+H                       | show or hide the history         |
 | Ctrl and plus, minus or zero       | size of the letters              |
 | Enter, after the session has ended | connect again                    |
 

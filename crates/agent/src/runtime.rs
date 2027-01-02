@@ -11,6 +11,7 @@ use infrapilot_protocol::{
     Batch, Capabilities, CheckResult, CommandError, CommandList, IngestResponse, Metric,
     PROTOCOL_VERSION, Tick,
 };
+use infrapilot_redact::Redactor;
 use reqwest::Method;
 use tokio::sync::Notify;
 use tracing::{error, info, warn};
@@ -27,7 +28,6 @@ use crate::{
     commands,
     identity::Identity,
     logs::{LogBatch, RawLine, Source, tail},
-    redact::Redactor,
     transport::{Backoff, SendError, Transport},
 };
 
