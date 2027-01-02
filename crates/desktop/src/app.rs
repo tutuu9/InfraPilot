@@ -29,6 +29,7 @@ use crate::{
     alerts::{self, Alert, Watch},
     api::Api,
     control::{Control, Runner},
+    history::{self, Entry, History, Remote},
     notify,
     servers::{self, Server},
     ssh::{self, HostKeys, SignIn, Target},
@@ -51,6 +52,8 @@ struct Desktop {
     api: Api,
     /// An unreadable list is shown as an error and never overwritten.
     servers: Mutex<Result<Vec<Server>, String>>,
+    /// The same goes for the commands of the terminals.
+    history: Mutex<Result<History, String>>,
     tunnels: Mutex<HashMap<String, Tunnel>>,
     monitoring: Mutex<(Phase, String)>,
     runner: Mutex<Option<Runner>>,
@@ -121,6 +124,17 @@ impl Desktop {
                 .context("this server is not in the list any more")?);
             Ok(())
         })
+    }
+
+    fn change_history<T>(&self, act: impl FnOnce(&mut History) -> T) -> anyhow::Result<T> {
+        let mut history = lock(&self.history);
+        let mut next = history.clone().map_err(anyhow::Error::msg)?;
+        let result = act(&mut next);
+        if history.as_ref() != Ok(&next) {
+            next.save(self.control.dir())?;
+            *history = Ok(next);
+        }
+        Ok(result)
     }
 
     fn reserve(&self, id: &str) -> anyhow::Result<Busy<'_>> {
@@ -438,7 +452,7 @@ async fn edit_server(
     .await
 }
 
-/// Takes a server off the list. Nothing happens on the server itself.
+/// Takes a server off the list, with the commands kept for it. Nothing happens on the server itself.
 #[tauri::command]
 async fn forget_server(desktop: State<'_, Shared>, id: String) -> Answer<()> {
     work(desktop, move |desktop| {
@@ -454,7 +468,8 @@ async fn forget_server(desktop: State<'_, Shared>, id: String) -> Answer<()> {
         desktop.change(|servers| {
             servers.retain(|server| server.id != id);
             Ok(())
-        })
+        })?;
+        desktop.change_history(|history| history.forget(&id, None))
     })
     .await
 }
@@ -685,6 +700,54 @@ fn close_terminal(desktop: State<'_, Shared>, id: String) {
     desktop.terminals.close(&id);
 }
 
+/// The commands that were run in the terminals of this program, the newest first.
+#[tauri::command]
+async fn history(desktop: State<'_, Shared>, id: String) -> Answer<Vec<Entry>> {
+    work(desktop, move |desktop| {
+        let history = lock(&desktop.history);
+        let history = history.as_ref().map_err(|e| anyhow::anyhow!("{e}"))?;
+        Ok(history.of(&id))
+    })
+    .await
+}
+
+/// Says whether the command was kept: one with a secret in it is not.
+#[tauri::command]
+async fn remember_command(
+    desktop: State<'_, Shared>,
+    id: String,
+    text: String,
+    container: Option<String>,
+) -> Answer<bool> {
+    work(desktop, move |desktop| {
+        let server = desktop.server(&id)?;
+        desktop.change_history(|history| history.add(&server.id, &text, container))
+    })
+    .await
+}
+
+/// Forgets one command, or all of a server when none is named.
+#[tauri::command]
+async fn forget_commands(
+    desktop: State<'_, Shared>,
+    id: String,
+    text: Option<String>,
+) -> Answer<()> {
+    work(desktop, move |desktop| {
+        desktop.change_history(|history| history.forget(&id, text.as_deref()))
+    })
+    .await
+}
+
+/// What the shell on the server remembers. Only read and never stored here.
+#[tauri::command]
+async fn server_history(desktop: State<'_, Shared>, id: String) -> Answer<Remote> {
+    work(desktop, move |desktop| {
+        history::of_server(&desktop.server(&id)?.target)
+    })
+    .await
+}
+
 #[tauri::command]
 async fn hide_window(app: AppHandle) -> Answer<()> {
     for window in app.webview_windows().values() {
@@ -854,6 +917,7 @@ pub fn run() -> anyhow::Result<()> {
     });
     let desktop: Shared = Arc::new(Desktop {
         api: Api::new(control.url()),
+        history: Mutex::new(History::load(control.dir()).map_err(|error| format!("{error:#}"))),
         control,
         servers: Mutex::new(list.map_err(|error| format!("{error:#}"))),
         tunnels: Mutex::default(),
@@ -894,6 +958,10 @@ pub fn run() -> anyhow::Result<()> {
             ack_terminal,
             resize_terminal,
             close_terminal,
+            history,
+            remember_command,
+            forget_commands,
+            server_history,
             hide_window,
             quit,
         ])

@@ -3,7 +3,7 @@ import { isIP } from 'node:net';
 
 /**
  * Removes secrets and personal data from text. The agent already did this once; the API repeats it before
- * storage and the assistant before every prompt. Mirrors `crates/agent/src/redact.rs`: both run the same
+ * storage and the assistant before every prompt. Mirrors `crates/redact/src/lib.rs`: both run the same
  * fixture file.
  */
 

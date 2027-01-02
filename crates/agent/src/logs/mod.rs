@@ -7,9 +7,8 @@ use std::collections::HashMap;
 
 use infrapilot_config::{LogsConfig, MinLevel};
 use infrapilot_protocol::{LogEntry, LogLevel, Metric};
+use infrapilot_redact::Redactor;
 use sha2::{Digest, Sha256};
-
-use crate::redact::Redactor;
 
 const MAX_MESSAGE_BYTES: usize = 4096;
 

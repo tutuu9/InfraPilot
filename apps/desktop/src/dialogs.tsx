@@ -302,7 +302,7 @@ const CHANGES = {
   },
   forget: {
     title: (name: string) => `Remove ${name} from the list`,
-    text: 'Nothing changes on the server itself.',
+    text: 'Nothing changes on the server itself. The commands recorded for it here are forgotten.',
     button: 'Remove from the list',
     look: 'danger',
     act: forgetServer,

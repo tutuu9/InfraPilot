@@ -16,13 +16,14 @@ test('the window takes only its own keys', () => {
   expect(press('Tab', 'Tab', { ctrl: true, shift: true })).toBe('previous-tab');
   expect(press('KeyT', 'T', { ctrl: true, shift: true })).toBe('new-terminal');
   expect(press('KeyF', 'F', { ctrl: true, shift: true })).toBe('find');
+  expect(press('KeyH', 'H', { ctrl: true, shift: true })).toBe('history');
   expect(press('Equal', '=', { ctrl: true })).toBe('larger');
   expect(press('Minus', '-', { ctrl: true })).toBe('smaller');
 });
 
 test('what a shell needs reaches the shell', () => {
   // Interrupt, end of input, search in the history, delete a word, suspend, undo of readline.
-  for (const letter of ['c', 'd', 'r', 'w', 'z', 't', 'f']) {
+  for (const letter of ['c', 'd', 'r', 'w', 'z', 't', 'f', 'h']) {
     expect(press(`Key${letter.toUpperCase()}`, letter, { ctrl: true })).toBeNull();
   }
   expect(press('Minus', '_', { ctrl: true, shift: true })).toBeNull();

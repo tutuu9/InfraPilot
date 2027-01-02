@@ -1,16 +1,20 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { SearchAddon } from '@xterm/addon-search';
 import { Terminal as Screen } from '@xterm/xterm';
-import { ChevronDown, ChevronUp, RotateCw, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, History as HistoryIcon, RotateCw, Search, X } from 'lucide-react';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import {
   ackTerminal,
   closeTerminal,
   openTerminal,
   type Purpose,
+  rememberCommand,
   resizeTerminal,
+  type Server,
   writeTerminal,
 } from './bridge';
+import { History } from './history';
+import { Recorder } from './recorder';
 import { ending } from './status';
 import { Button, cx, message } from './ui';
 
@@ -20,6 +24,8 @@ export interface TerminalTab {
   title: string;
   purpose: Purpose;
 }
+
+export type Link = 'connecting' | 'open' | 'ended';
 
 /** Dark in both themes, like the terminals people know. */
 const THEME = {
@@ -47,10 +53,17 @@ const THEME = {
 
 interface Shown {
   tab: TerminalTab;
+  /** Missing once the server was taken off the list. */
+  server: Server | undefined;
   active: boolean;
   fontSize: number;
   finding: boolean;
-  onFound: () => void;
+  onFind: (open: boolean) => void;
+  history: boolean;
+  onHistory: (open: boolean) => void;
+  recorded: number;
+  onRecorded: () => void;
+  onLink: (link: Link) => void;
 }
 
 export function TerminalView(shown: Shown) {
@@ -63,7 +76,20 @@ export function TerminalView(shown: Shown) {
   );
 }
 
-function Connection({ tab, active, fontSize, finding, onFound, again }: Shown & { again: () => void }) {
+function Connection({
+  tab,
+  server,
+  active,
+  fontSize,
+  finding,
+  onFind,
+  history,
+  onHistory,
+  recorded,
+  onRecorded,
+  onLink,
+  again,
+}: Shown & { again: () => void }) {
   const place = useRef<HTMLDivElement>(null);
   const screen = useRef<Screen>(null);
   const fitting = useRef<FitAddon>(null);
@@ -108,36 +134,54 @@ function Connection({ tab, active, fontSize, finding, onFound, again }: Shown & 
       }
       return true;
     });
+    const { purpose } = tab;
+    const recorder =
+      purpose.kind === 'logs'
+        ? null
+        : new Recorder(view, (command) => {
+            const container = purpose.kind === 'inside' ? purpose.container : null;
+            // A history that cannot be written must not get in the way of the work.
+            rememberCommand(tab.server, command, container).then(
+              (kept) => kept && onRecorded(),
+              () => {},
+            );
+          });
+    view.onWriteParsed(() => recorder?.drawn());
     view.onData((text) => {
+      if (!over.current) recorder?.typed(text);
       if (!over.current) void writeTerminal(id, text);
       else if (text === '\r') again();
     });
     view.onResize(({ cols, rows }) => void resizeTerminal(id, cols, rows));
 
     let gone = false;
+    let silent = true;
+    const end = (reason: string) => {
+      if (gone) return;
+      over.current = true;
+      setEnded(reason);
+      onLink('ended');
+    };
+    onLink('connecting');
     openTerminal(
       id,
       tab.server,
       tab.purpose,
       { cols: view.cols, rows: view.rows },
       {
-        output: (bytes) => view.write(bytes, () => void ackTerminal(id, bytes.length)),
-        ended: (code) => {
-          if (gone) return;
-          over.current = true;
-          setEnded(ending(code));
+        output: (bytes) => {
+          view.write(bytes, () => void ackTerminal(id, bytes.length));
+          if (silent && !gone) onLink('open');
+          silent = false;
         },
+        ended: (code) => end(ending(code)),
       },
     )
       // Closed before ssh had even started.
       .then(() => {
         if (gone) void closeTerminal(id);
       })
-      .catch((error) => {
-        if (gone) return;
-        over.current = true;
-        setEnded(message(error));
-      });
+      .catch((error) => end(message(error)));
 
     const watcher = new ResizeObserver(() => fit.fit());
     watcher.observe(place.current);
@@ -171,22 +215,75 @@ function Connection({ tab, active, fontSize, finding, onFound, again }: Shown & 
     }
   };
 
+  /** Like pasting: the person reads it and presses Enter. */
+  const insert = (text: string) => {
+    screen.current?.paste(text);
+    screen.current?.focus();
+  };
+
   return (
-    <div className="relative flex h-full flex-col">
-      {finding && <Find search={search} onClose={onFound} />}
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: the keyboard has Ctrl+C and Ctrl+V */}
-      <div
-        ref={place}
-        className="min-h-0 flex-1 overflow-hidden py-2 pl-3"
-        onContextMenu={(event) => {
-          event.preventDefault();
-          rightClick().catch(() => {});
-        }}
-      />
+    <div className="flex h-full flex-col">
+      <div className="flex min-h-11 shrink-0 items-center justify-between gap-4 border-b border-line bg-page pr-2 pl-4">
+        <p className="copy min-w-0 truncate font-mono text-xs text-muted">
+          {server?.address}
+          {tab.purpose.kind !== 'shell' && ` · ${tab.purpose.container}`}
+        </p>
+        <div className="flex gap-1">
+          <Button
+            look="quiet"
+            icon={Search}
+            aria-pressed={finding}
+            title="Ctrl+Shift+F"
+            onClick={() => onFind(!finding)}
+          >
+            Find
+          </Button>
+          {server && (
+            <Button
+              look="quiet"
+              icon={HistoryIcon}
+              className={history ? 'bg-accent/12 text-ink!' : undefined}
+              aria-pressed={history}
+              title="Ctrl+Shift+H"
+              onClick={() => onHistory(!history)}
+            >
+              History
+            </Button>
+          )}
+        </div>
+      </div>
+      <div className="@container relative flex min-h-0 flex-1">
+        <div className="relative min-w-0 flex-1">
+          {finding && <Find search={search} onClose={() => onFind(false)} />}
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: the keyboard has Ctrl+C and Ctrl+V */}
+          <div
+            ref={place}
+            className="absolute inset-0 overflow-hidden py-2 pl-3"
+            onContextMenu={(event) => {
+              event.preventDefault();
+              rightClick().catch(() => {});
+            }}
+          />
+        </div>
+        {/* Beside the terminal where there is room, otherwise above it: a shell of 30 columns is of no use. */}
+        {history && server && active && (
+          <aside
+            aria-label="History"
+            className="w-80 shrink-0 border-l border-line bg-surface @max-3xl:absolute @max-3xl:inset-y-0 @max-3xl:right-0 @max-3xl:z-20 @max-3xl:shadow-2xl"
+          >
+            <History
+              className="h-full"
+              server={server}
+              recorded={recorded}
+              insert={ended ? undefined : insert}
+            />
+          </aside>
+        )}
+      </div>
       {ended && (
         <div
           role="status"
-          className="flex items-center justify-between gap-4 border-t border-line bg-surface px-4 py-2"
+          className="flex shrink-0 items-center justify-between gap-4 border-t border-line bg-surface py-2 pr-2 pl-4"
         >
           <span className="copy">{ended}</span>
           <Button look="primary" icon={RotateCw} onClick={again}>

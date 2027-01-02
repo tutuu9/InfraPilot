@@ -45,6 +45,13 @@ export interface Found {
 
 export type Purpose = { kind: 'shell' } | { kind: 'logs' | 'inside'; container: string };
 
+export interface Command {
+  text: string;
+  /** Seconds since 1970. */
+  at?: number;
+  container?: string;
+}
+
 export interface Address {
   address: string;
   key: string | null;
@@ -69,6 +76,16 @@ export const startMonitoring = () => invoke<void>('start_monitoring');
 export const stopMonitoring = () => invoke<void>('stop_monitoring');
 export const signIn = (password: string) => invoke<boolean>('sign_in', { password });
 export const openDashboard = (id?: string) => invoke<void>('open_dashboard', { id: id ?? null });
+export const getHistory = (id: string) => invoke<Command[]>('history', { id });
+/** False when the command was not kept, because there is a secret in it. */
+export const rememberCommand = (id: string, text: string, container: string | null) =>
+  invoke<boolean>('remember_command', { id, text, container });
+/** Without a command it forgets all of this server. */
+export const forgetCommands = (id: string, text: string | null) =>
+  invoke<void>('forget_commands', { id, text });
+/** What the shell on the server remembers. `hidden` counts the lines with secrets. */
+export const getServerHistory = (id: string) =>
+  invoke<{ entries: Command[]; hidden: number }>('server_history', { id });
 export const hideWindow = () => invoke<void>('hide_window');
 export const quit = () => invoke<void>('quit');
 

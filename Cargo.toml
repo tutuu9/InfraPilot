@@ -20,6 +20,7 @@ expect_used = "warn"
 [workspace.dependencies]
 infrapilot-protocol = { path = "crates/protocol" }
 infrapilot-config = { path = "crates/config" }
+infrapilot-redact = { path = "crates/redact" }
 infrapilot-udshttp = { path = "crates/udshttp" }
 anyhow = "1"
 base64 = "0.23"

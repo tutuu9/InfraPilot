@@ -7,6 +7,7 @@ pub mod agent;
 pub mod alerts;
 pub mod api;
 pub mod control;
+pub mod history;
 pub mod process;
 pub mod servers;
 pub mod ssh;

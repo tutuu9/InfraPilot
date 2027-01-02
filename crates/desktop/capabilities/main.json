@@ -27,6 +27,10 @@
     "allow-ack-terminal",
     "allow-resize-terminal",
     "allow-close-terminal",
+    "allow-history",
+    "allow-remember-command",
+    "allow-forget-commands",
+    "allow-server-history",
     "allow-hide-window",
     "allow-quit"
   ]

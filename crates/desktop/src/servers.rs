@@ -50,12 +50,19 @@ pub fn load(dir: &Path) -> anyhow::Result<Vec<Server>> {
     }
 }
 
-/// Replaces the file in one step, so that a crash cannot leave half a list.
 pub fn save(dir: &Path, servers: &[Server]) -> anyhow::Result<()> {
-    fs::create_dir_all(dir)?;
-    let next = dir.join("servers.json.new");
-    fs::write(&next, serde_json::to_string_pretty(servers)?)?;
-    fs::rename(&next, file(dir)).context("cannot save the list of servers")
+    replace(&file(dir), &serde_json::to_string_pretty(servers)?)
+        .context("cannot save the list of servers")
+}
+
+/// Replaces a file in one step, so that a crash cannot leave half of it.
+pub fn replace(file: &Path, text: &str) -> std::io::Result<()> {
+    if let Some(folder) = file.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let next = file.with_extension("json.new");
+    fs::write(&next, text)?;
+    fs::rename(&next, file)
 }
 
 #[cfg(test)]
